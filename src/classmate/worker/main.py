@@ -16,7 +16,7 @@ from classmate.db.models import AcademicYear, Announcement, ClassGroup, ClassMem
 from classmate.db.session import SessionFactory
 from classmate.services.group_invites import schedule_group_invite_reminders
 from classmate.services.permissions import hash_code
-from classmate.services.class_plans import seed_class104_plan
+from classmate.services.owner_reminders import enqueue_due_class_reminders
 
 logger = logging.getLogger(__name__)
 LEASE_SECONDS = 60
@@ -435,20 +435,9 @@ async def main() -> None:
         try:
             async with SessionFactory() as session:
                 async with session.begin():
-                    result = await seed_class104_plan(session)
                     invite_result = await schedule_group_invite_reminders(
                         session, bot_username=bot_username
                     )
-            if result:
-                logger.info(
-                    "Class 104 plan seeded: class_id=%s announcement_id=%s reminder_jobs=%s candidates=%s group_targets=%s private_targets=%s",
-                    result["class_id"],
-                    result["announcement_id"],
-                    result["reminder_jobs"],
-                    result.get("candidate_reminder_jobs", 0),
-                    result.get("group_targets", 0),
-                    result.get("private_targets", 0),
-                )
             logger.info(
                 "Group invite reminders initialized=%s queued=%s rotated=%s",
                 invite_result["initialized"],
@@ -456,29 +445,27 @@ async def main() -> None:
                 invite_result["rotated"],
             )
         except Exception:
-            # Missing or ambiguous classes must not stop the standard worker.
-            logger.exception("Could not initialize ClassMate reminder schedules")
-        last_plan_seed_at = datetime.now(timezone.utc)
+            logger.exception("Could not initialize group invite reminders")
+
+        last_invite_refresh_at = datetime.now(timezone.utc)
         while True:
             try:
                 now = datetime.now(timezone.utc)
-                if now - last_plan_seed_at >= timedelta(minutes=5):
+                # The event schedule is durable database state. Checking it never
+                # creates a fresh campaign unless its persisted next_send_at is due.
+                async with SessionFactory() as session:
+                    async with session.begin():
+                        queued_reminders = await enqueue_due_class_reminders(session)
+                if queued_reminders:
+                    logger.info("Queued %s owner-managed class reminder deliveries", queued_reminders)
+
+                if now - last_invite_refresh_at >= timedelta(minutes=5):
                     try:
                         async with SessionFactory() as session:
                             async with session.begin():
-                                result = await seed_class104_plan(session)
                                 invite_result = await schedule_group_invite_reminders(
                                     session, bot_username=bot_username
                                 )
-                        if result:
-                            logger.info(
-                                "Class 104 plan refresh: class_id=%s reminder_jobs=%s candidates=%s group_targets=%s private_targets=%s",
-                                result["class_id"],
-                                result["reminder_jobs"],
-                                result.get("candidate_reminder_jobs", 0),
-                                result.get("group_targets", 0),
-                                result.get("private_targets", 0),
-                            )
                         if any(invite_result.values()):
                             logger.info(
                                 "Group invite reminder refresh initialized=%s queued=%s rotated=%s",
@@ -487,9 +474,10 @@ async def main() -> None:
                                 invite_result["rotated"],
                             )
                     except Exception:
-                        logger.exception("Could not refresh ClassMate reminder schedules")
+                        logger.exception("Could not refresh group invite reminders")
                     finally:
-                        last_plan_seed_at = now
+                        last_invite_refresh_at = now
+
                 reminders_sent = await process_once(bot)
                 outbox_sent = await process_outbox_once(bot)
                 if reminders_sent or outbox_sent:
