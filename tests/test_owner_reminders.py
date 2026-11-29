@@ -94,7 +94,10 @@ async def test_auto_campaign_is_enqueued_once_and_advances_persisted_slot(world)
         )
     )
     assert settings.next_send_at is not None
-    assert settings.next_send_at > now
+    next_due = settings.next_send_at
+    if next_due.tzinfo is None:
+        next_due = next_due.replace(tzinfo=timezone.utc)
+    assert next_due > now
     statuses = await session.scalar(
         select(func.count(TelegramOutbox.id)).where(
             TelegramOutbox.status == OutboxStatus.PENDING
