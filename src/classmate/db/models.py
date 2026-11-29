@@ -418,6 +418,65 @@ class NotificationPreference(TimestampMixin, Base):
     exams_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
+class ClassReminderEvent(TimestampMixin, Base):
+    """Owner-maintained event used to compose a class reminder."""
+
+    __tablename__ = "class_reminder_events"
+    __table_args__ = (
+        Index("ix_class_reminder_events_class_date_active", "class_id", "event_date", "is_active"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
+    event_type: Mapped[str] = mapped_column(String(24), default="other", nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    details: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    event_date: Mapped[date] = mapped_column(Date, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ClassReminderSettings(TimestampMixin, Base):
+    """Persistent automatic reminder policy; worker restarts never reset its clock."""
+
+    __tablename__ = "class_reminder_settings"
+    __table_args__ = (
+        UniqueConstraint("class_id", name="uq_class_reminder_settings_class"),
+        CheckConstraint("interval_hours >= 1 AND interval_hours <= 168", name="ck_class_reminder_interval_hours"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), nullable=False, index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    interval_hours: Mapped[int] = mapped_column(Integer, default=8, nullable=False)
+    send_to_group: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    send_to_private: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    next_send_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_enqueued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ClassReminderCampaign(Base):
+    """Immutable snapshot of one manual or automatic reminder campaign."""
+
+    __tablename__ = "class_reminder_campaigns"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_class_reminder_campaign_dedupe"),
+        Index("ix_class_reminder_campaigns_class_created", "class_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    dedupe_key: Mapped[str] = mapped_column(String(180), nullable=False)
+    content_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    recipient_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    queued_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class Announcement(TimestampMixin, Base):
     __tablename__ = "announcements"
     __table_args__ = (
