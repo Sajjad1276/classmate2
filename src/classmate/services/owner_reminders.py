@@ -255,24 +255,51 @@ async def queue_reminder_campaign(
     kind: str,
     actor_id: int | None,
     dedupe_key: str | None = None,
+    campaign_id: str | None = None,
 ) -> tuple[str, int]:
-    """Persist a campaign and its Telegram outbox rows in the caller's transaction."""
+    """Idempotently persist a campaign and its Telegram outbox rows in one transaction."""
     if not content or not targets:
         return "", 0
-    campaign_id = uuid4().hex
-    campaign = ClassReminderCampaign(
-        id=campaign_id,
-        class_id=class_group.id,
-        kind=kind,
-        dedupe_key=dedupe_key or f"manual:{class_group.id}:{campaign_id}",
-        content_snapshot=content,
-        recipient_count=len(targets),
-        queued_count=0,
-        created_by=actor_id,
-        created_at=datetime.now(timezone.utc),
-    )
-    session.add(campaign)
-    await session.flush()
+
+    campaign_id = campaign_id or uuid4().hex
+    campaign_dedupe_key = dedupe_key or f"manual:{class_group.id}:{campaign_id}"
+    campaign_values = {
+        "id": campaign_id,
+        "class_id": class_group.id,
+        "kind": kind,
+        "dedupe_key": campaign_dedupe_key,
+        "content_snapshot": content,
+        "recipient_count": len(targets),
+        "queued_count": 0,
+        "created_by": actor_id,
+        "created_at": datetime.now(timezone.utc),
+    }
+
+    dialect = session.get_bind().dialect.name
+    if dialect == "postgresql":
+        campaign_insert = pg_insert(ClassReminderCampaign).values(campaign_values).on_conflict_do_nothing(
+            index_elements=[ClassReminderCampaign.dedupe_key]
+        ).returning(ClassReminderCampaign.id)
+    elif dialect == "sqlite":
+        campaign_insert = sqlite_insert(ClassReminderCampaign).values(campaign_values).on_conflict_do_nothing(
+            index_elements=[ClassReminderCampaign.dedupe_key]
+        ).returning(ClassReminderCampaign.id)
+    else:
+        raise RuntimeError(f"Unsupported database dialect: {dialect}")
+
+    created_id = (await session.execute(campaign_insert)).scalar_one_or_none()
+    if created_id is None:
+        existing = await session.scalar(
+            select(ClassReminderCampaign).where(
+                ClassReminderCampaign.dedupe_key == campaign_dedupe_key
+            )
+        )
+        return (existing.id, 0) if existing is not None else ("", 0)
+
+    campaign_id = created_id
+    campaign = await session.get(ClassReminderCampaign, campaign_id)
+    if campaign is None:
+        raise RuntimeError("Reminder campaign insert was not visible in its transaction")
 
     now = datetime.now(timezone.utc)
     rows = []
@@ -301,7 +328,6 @@ async def queue_reminder_campaign(
             "idempotency_key": f"class-reminder:{campaign_id}:{suffix}",
         })
 
-    dialect = session.get_bind().dialect.name
     inserted = 0
     for offset in range(0, len(rows), BATCH_SIZE):
         chunk = rows[offset:offset + BATCH_SIZE]
