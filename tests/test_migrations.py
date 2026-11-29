@@ -57,6 +57,8 @@ def test_alembic_head_installs_without_bot_token_and_is_repeatable(tmp_path, mon
             "class_reminder_campaigns",
         }.issubset(tables)
         assert "alembic_version" in tables
+        settings_columns = {column["name"] for column in inspect(engine).get_columns("class_reminder_settings")}
+        assert "message_template" in settings_columns
         daily_report_constraints = inspect(engine).get_unique_constraints("daily_reports")
         assert all(
             item.get("name") != "uq_daily_report_class_date"
@@ -126,6 +128,8 @@ def test_legacy_0001_database_receives_missing_phase_tables(tmp_path):
         assert "class_reminder_events" in tables
         assert "class_reminder_settings" in tables
         assert "class_reminder_campaigns" in tables
+        settings_columns = {column["name"] for column in inspect(engine).get_columns("class_reminder_settings")}
+        assert "message_template" in settings_columns
         daily_report_constraints = inspect(engine).get_unique_constraints("daily_reports")
         assert all(
             item.get("name") != "uq_daily_report_class_date"
