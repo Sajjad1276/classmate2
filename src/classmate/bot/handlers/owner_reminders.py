@@ -366,7 +366,13 @@ async def preview_reminder(callback: CallbackQuery, session: AsyncSession) -> No
 
 
 @router.callback_query(F.data == "owner_reminders:settings")
-async def reminder_settings(callback: CallbackQuery, session: AsyncSession, state: FSMContext | None = None) -> None:
+async def reminder_settings(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext | None = None,
+    *,
+    answer: bool = True,
+) -> None:
     owner, class_id = await _private_owner_callback(callback, session)
     if owner is None or class_id is None:
         return
@@ -388,7 +394,8 @@ async def reminder_settings(callback: CallbackQuery, session: AsyncSession, stat
         [InlineKeyboardButton(text=f"{'✅' if settings.send_to_private else '⬜'} کاربران خصوصی", callback_data="owner_reminders:toggle:private")],
         [InlineKeyboardButton(text="‹ بازگشت", callback_data="owner_reminders:home", style="danger")],
     ])
-    await callback.answer()
+    if answer:
+        await callback.answer()
     await _edit_or_answer(callback.message, text, markup)
 
 
@@ -416,8 +423,7 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
         await callback.answer("حداقل یک مقصد باید فعال باشد؛ ارسال خودکار متوقف شد.", show_alert=True)
     else:
         await callback.answer("تنظیمات ذخیره شد.")
-    await callback.message.edit_reply_markup(reply_markup=None)
-    await reminder_settings(callback, session)
+    await reminder_settings(callback, session, answer=False)
 
 
 @router.callback_query(F.data == "owner_reminders:interval")
