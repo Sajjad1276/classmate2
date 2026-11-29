@@ -133,6 +133,7 @@ async def test_manual_campaign_does_not_change_automatic_clock(world):
             "recipient_user_id": world["student"].id,
         }
     ]
+    stable_campaign_id = "abc123stablecampaign"
     campaign_id, queued = await queue_reminder_campaign(
         session,
         class_group=class_group,
@@ -140,6 +141,8 @@ async def test_manual_campaign_does_not_change_automatic_clock(world):
         targets=targets,
         kind="manual",
         actor_id=world["manager"].id,
+        campaign_id=stable_campaign_id,
+        dedupe_key=f"manual:{class_group.id}:{stable_campaign_id}",
     )
     await session.flush()
 
@@ -147,3 +150,18 @@ async def test_manual_campaign_does_not_change_automatic_clock(world):
     assert queued == 1
     assert settings.next_send_at == due_at
     assert settings.last_enqueued_at == last_at
+
+    replay_id, replay_queued = await queue_reminder_campaign(
+        session,
+        class_group=class_group,
+        content="یادآوری آزمایشی",
+        targets=targets,
+        kind="manual",
+        actor_id=world["manager"].id,
+        campaign_id=stable_campaign_id,
+        dedupe_key=f"manual:{class_group.id}:{stable_campaign_id}",
+    )
+    assert replay_id == campaign_id
+    assert replay_queued == 0
+    assert await session.scalar(select(func.count(ClassReminderCampaign.id))) == 1
+    assert await session.scalar(select(func.count(TelegramOutbox.id))) == 1
