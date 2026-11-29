@@ -39,7 +39,7 @@ def upgrade() -> None:
         sa.Column("class_id", sa.Integer(), sa.ForeignKey("classes.id", ondelete="CASCADE"), nullable=False),
         sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("interval_hours", sa.Integer(), nullable=False, server_default="8"),
-        sa.Column("message_template", sa.Text(), nullable=False, server_default="⌯ یادآوری برنامهٔ {class_name}\\n\\n◈ برنامهٔ پیش‌رو\\n\\n{events}\\n\\nᯓ ClassMate"),
+        sa.Column("message_template", sa.Text(), nullable=False, server_default="⌯ یادآوری برنامهٔ {class_name}\n\n◈ برنامهٔ پیش‌رو\n\n{events}\n\nᯓ ClassMate"),
         sa.Column("send_to_group", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("send_to_private", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("next_send_at", sa.DateTime(timezone=True), nullable=True),
