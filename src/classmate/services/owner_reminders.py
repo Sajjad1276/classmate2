@@ -156,14 +156,21 @@ def render_reminder_body(
         if current_day != event.event_date:
             current_day = event.event_date
             weekday = WEEKDAYS[(current_day.weekday() + 2) % 7]
-            lines.extend(["", f"{weekday} | {format_jalali_date(current_day)}"])
+            if lines:
+                lines.append("")
+            lines.append(f"{weekday} | {format_jalali_date(current_day)}")
         label = EVENT_LABELS.get(event.event_type, EVENT_LABELS["other"])
         title = escape(event.title)
         lines.append(f"• {label} — {title}")
         if event.details:
             lines.append(f"  ↳ {escape(event.details)}")
-    lines.extend(["", "ᯓ ClassMate | کلاس ۱۰۴"])
-    return "\n".join(lines)
+    event_text = "\n".join(lines)
+    template = escape(message_template)
+    return (
+        template.replace("{events}", event_text)
+        .replace("{class_name}", escape(class_name))
+        .replace("{current_date}", format_jalali_date(today))
+    )
 
 
 async def current_reminder_body(
