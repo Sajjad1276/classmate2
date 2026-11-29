@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from classmate.bot.handlers.ui import get_user
 from classmate.bot.keyboards import cancel_kb, main_menu
-from classmate.bot.states import ReminderEventForm, ReminderIntervalForm, ReminderSendForm
+from classmate.bot.states import ReminderEventForm, ReminderIntervalForm, ReminderSendForm, ReminderTemplateForm
 from classmate.core.enums import OutboxStatus
 from classmate.db.models import (
     ClassReminderCampaign,
@@ -431,6 +431,57 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
     await reminder_settings(callback, session, answer=False)
 
 
+
+
+@router.callback_query(F.data == "owner_reminders:template")
+async def reminder_template_start(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
+    owner, class_id = await _private_owner_callback(callback, session)
+    if owner is None or class_id is None:
+        return
+    settings = await get_or_create_settings(session, class_id, actor_id=owner.id)
+    await state.clear()
+    await state.update_data(class_id=class_id)
+    await state.set_state(ReminderTemplateForm.template)
+    await callback.answer()
+    await callback.message.answer(
+        "✍️ <b>ویرایش قالب کامل یادآوری</b>\\n\\n"
+        "قالب فعلی در ادامه آمده است. متن جدید را به‌صورت یک پیام ارسال کنید.\\n"
+        "متغیر <code>{events}</code> الزامی است؛ <code>{class_name}</code> و "
+        "<code>{current_date}</code> اختیاری هستند.\\n"
+        "متن ساده ذخیره می‌شود؛ رویدادها در محل متغیر درج می‌شوند.\\n\\n"
+        f"<pre>{escape(settings.message_template)}</pre>",
+        reply_markup=cancel_kb(),
+    )
+
+
+@router.message(ReminderTemplateForm.template, F.text, ~F.text.in_({"❌ انصراف"}), ~CommandStart())
+async def reminder_template_received(message: Message, state: FSMContext, session: AsyncSession) -> None:
+    owner = await _owner(session, message.from_user)
+    if owner is None:
+        await state.clear()
+        await message.answer("دسترسی مالک سامانه لازم است.")
+        return
+    template = (message.text or "").strip()
+    if "{events}" not in template:
+        await message.answer("قالب باید حتماً شامل متغیر {events} باشد؛ آن را اضافه و دوباره ارسال کنید.")
+        return
+    if len(template) > 3000:
+        await message.answer("قالب نباید بیشتر از ۳۰۰۰ نویسه باشد.")
+        return
+    data = await state.get_data()
+    settings = await get_or_create_settings(session, int(data["class_id"]), actor_id=owner.id)
+    settings.message_template = template
+    settings.updated_by = owner.id
+    if settings.enabled:
+        settings.next_send_at = datetime.now(timezone.utc)
+    await session.flush()
+    await state.clear()
+    await message.answer(
+        "✅ قالب متن یادآوری ذخیره شد. از این پس پیش‌نمایش و ارسال‌ها از همین قالب استفاده می‌کنند.",
+        reply_markup=main_menu(is_owner=True),
+    )
+
+
 @router.callback_query(F.data == "owner_reminders:interval")
 async def reminder_interval_start(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
     owner, class_id = await _private_owner_callback(callback, session)
@@ -480,6 +531,9 @@ async def choose_manual_send(callback: CallbackQuery, session: AsyncSession, sta
     if not body:
         await callback.answer("رویداد آینده‌ای برای ارسال ثبت نشده است.", show_alert=True)
         return
+    if len(body) > 4096:
+        await callback.answer("متن یادآوری بیش از محدودیت تلگرام است؛ رویدادها یا قالب را کوتاه کنید.", show_alert=True)
+        return
     await state.clear()
     await callback.answer()
     await _edit_or_answer(
@@ -507,6 +561,9 @@ async def manual_send_preview(callback: CallbackQuery, session: AsyncSession, st
     body = await current_reminder_body(session, class_id)
     if not body:
         await callback.answer("رویداد آینده‌ای برای ارسال وجود ندارد.", show_alert=True)
+        return
+    if len(body) > 4096:
+        await callback.answer("متن یادآوری بیش از محدودیت تلگرام است؛ قالب یا رویدادها را کوتاه کنید.", show_alert=True)
         return
     targets = await eligible_targets(
         session,
@@ -548,7 +605,7 @@ async def manual_send_confirm(callback: CallbackQuery, session: AsyncSession, st
         return
     context = await find_class104(session)
     body = await current_reminder_body(session, class_id)
-    if context is None or not body:
+    if context is None or not body or len(body) > 4096:
         await state.clear()
         await callback.answer("محتوای برنامه یا کلاس معتبر نیست.", show_alert=True)
         return
