@@ -388,7 +388,7 @@ async def reminder_settings(
         f"فاصلهٔ ارسال: {settings.interval_hours} ساعت\n"
         f"گروه کلاس: {'فعال' if settings.send_to_group else 'غیرفعال'}\n"
         f"پیام خصوصی: {'فعال' if settings.send_to_private else 'غیرفعال'}\n\n"
-        "قالب متن نیز از همین پنل ویرایش می‌شود.\\n"
+        "قالب متن نیز از همین پنل ویرایش می‌شود.\n"
         "تغییر تنظیمات در پایگاه داده ذخیره می‌شود و دیپلوی زمان‌بندی را از نو آغاز نمی‌کند."
     )
     markup = InlineKeyboardMarkup(inline_keyboard=[
@@ -444,11 +444,11 @@ async def reminder_template_start(callback: CallbackQuery, session: AsyncSession
     await state.set_state(ReminderTemplateForm.template)
     await callback.answer()
     await callback.message.answer(
-        "✍️ <b>ویرایش قالب کامل یادآوری</b>\\n\\n"
-        "قالب فعلی در ادامه آمده است. متن جدید را به‌صورت یک پیام ارسال کنید.\\n"
+        "✍️ <b>ویرایش قالب کامل یادآوری</b>\n\n"
+        "قالب فعلی در ادامه آمده است. متن جدید را به‌صورت یک پیام ارسال کنید.\n"
         "متغیر <code>{events}</code> الزامی است؛ <code>{class_name}</code> و "
-        "<code>{current_date}</code> اختیاری هستند.\\n"
-        "متن ساده ذخیره می‌شود؛ رویدادها در محل متغیر درج می‌شوند.\\n\\n"
+        "<code>{current_date}</code> اختیاری هستند.\n"
+        "متن ساده ذخیره می‌شود؛ رویدادها در محل متغیر درج می‌شوند.\n\n"
         f"<pre>{escape(settings.message_template)}</pre>",
         reply_markup=cancel_kb(),
     )
