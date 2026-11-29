@@ -137,3 +137,36 @@ def test_legacy_0001_database_receives_missing_phase_tables(tmp_path):
         )
     finally:
         engine.dispose()
+
+
+def test_template_migration_upgrades_database_already_at_0010(tmp_path):
+    database_path = tmp_path / "reminders_v10.db"
+    database_url = f"sqlite+aiosqlite:///{database_path}"
+    root = Path(__file__).resolve().parents[1]
+
+    env = os.environ.copy()
+    env.pop("BOT_TOKEN", None)
+    env.pop("PYTHONPATH", None)
+    env["PYTHONPATH"] = str(root / "src")
+
+    _run_alembic(
+        root,
+        database_url,
+        "upgrade",
+        "0010_owner_managed_reminders",
+        env=env,
+    )
+    engine = create_engine(f"sqlite:///{database_path}")
+    try:
+        columns = {column["name"] for column in inspect(engine).get_columns("class_reminder_settings")}
+        assert "message_template" not in columns
+    finally:
+        engine.dispose()
+
+    _run_alembic(root, database_url, "upgrade", "head", env=env)
+    engine = create_engine(f"sqlite:///{database_path}")
+    try:
+        columns = {column["name"] for column in inspect(engine).get_columns("class_reminder_settings")}
+        assert "message_template" in columns
+    finally:
+        engine.dispose()
