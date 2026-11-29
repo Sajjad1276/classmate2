@@ -431,10 +431,31 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
     settings = await get_or_create_settings(session, class_id, actor_id=owner.id)
     option = (callback.data or "").split(":")[-1]
     if option == "enabled":
-        settings.enabled = not settings.enabled
-        if settings.enabled:
+        if not settings.enabled:
+            body = await current_reminder_body(session, class_id)
+            if not body:
+                await callback.answer("ابتدا حداقل یک رویداد آینده در برنامه ثبت کنید.", show_alert=True)
+                await reminder_settings(callback, session, answer=False)
+                return
+            if len(body) > 4096:
+                await callback.answer("متن یادآوری بیش از محدودیت تلگرام است؛ ابتدا رویدادها یا قالب را کوتاه کنید.", show_alert=True)
+                await reminder_settings(callback, session, answer=False)
+                return
+            context = await find_class104(session)
+            targets = await eligible_targets(
+                session,
+                context[0] if context else None,
+                to_group=settings.send_to_group,
+                to_private=settings.send_to_private,
+            ) if context else []
+            if not targets:
+                await callback.answer("هیچ مقصد قابل‌ارسالی ندارید؛ ابتدا گروه کلاس یا کاربران خصوصی فعال را آماده کنید.", show_alert=True)
+                await reminder_settings(callback, session, answer=False)
+                return
+            settings.enabled = True
             settings.next_send_at = datetime.now(timezone.utc) + timedelta(hours=settings.interval_hours)
         else:
+            settings.enabled = False
             settings.next_send_at = None
     elif option == "group":
         settings.send_to_group = not settings.send_to_group
