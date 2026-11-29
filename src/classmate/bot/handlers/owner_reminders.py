@@ -193,7 +193,16 @@ async def add_event_start(callback: CallbackQuery, session: AsyncSession, state:
 
 
 @router.callback_query(F.data.regexp(r"^owner_reminders:type:(lesson|exam|homework|notice|other)$"))
-async def choose_event_type(callback: CallbackQuery, state: FSMContext) -> None:
+async def choose_event_type(callback: CallbackQuery, state: FSMContext, session: AsyncSession) -> None:
+    owner, class_id = await _private_owner_callback(callback, session)
+    if owner is None or class_id is None:
+        await state.clear()
+        return
+    data = await state.get_data()
+    if data.get("class_id") != class_id:
+        await state.clear()
+        await callback.answer("فرم منقضی شده است؛ دوباره شروع کنید.", show_alert=True)
+        return
     event_type = (callback.data or "").split(":")[-1]
     await state.update_data(event_type=event_type)
     await state.set_state(ReminderEventForm.title)
@@ -596,7 +605,12 @@ async def manual_send_confirm(callback: CallbackQuery, session: AsyncSession, st
         await state.clear()
         return
     data = await state.get_data()
-    if data.get("class_id") != class_id or data.get("destination") not in {"both", "group", "private"}:
+    if (
+        data.get("class_id") != class_id
+        or data.get("destination") not in {"both", "group", "private"}
+        or not isinstance(data.get("campaign_id"), str)
+        or len(data["campaign_id"]) != 32
+    ):
         await state.clear()
         await callback.answer("پیش‌نمایش منقضی شده است؛ دوباره شروع کنید.", show_alert=True)
         return
