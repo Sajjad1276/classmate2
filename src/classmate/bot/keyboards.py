@@ -40,6 +40,9 @@ def more_menu(*, is_owner: bool = False) -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="📢 پیام همگانی", callback_data="broadcast:start", style="primary")]
         )
         rows.append(
+            [InlineKeyboardButton(text="🔔 مدیریت برنامه و یادآوری‌ها", callback_data="owner_reminders:home", style="primary")]
+        )
+        rows.append(
             [InlineKeyboardButton(text="🏫 مدیریت کلاس‌ها", callback_data="owner:classes:0", style="primary")]
         )
     rows.append(
