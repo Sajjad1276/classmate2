@@ -129,7 +129,6 @@ async def open_owner_reminders(callback: CallbackQuery, session: AsyncSession, s
     await _edit_or_answer(callback.message, text, _menu_markup())
 
 
-@router.callback_query(F.data == "owner_reminders:events:0")
 @router.callback_query(F.data.regexp(r"^owner_reminders:events:[0-9]+$"))
 async def show_events(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
     owner, class_id = await _private_owner_callback(callback, session)
@@ -221,7 +220,7 @@ async def edit_event_start(callback: CallbackQuery, session: AsyncSession, state
     )
 
 
-@router.message(ReminderEventForm.title, F.text, ~CommandStart())
+@router.message(ReminderEventForm.title, F.text, ~F.text.in_({"❌ انصراف"}), ~CommandStart())
 async def event_title_received(message: Message, state: FSMContext) -> None:
     title = (message.text or "").strip()
     if not title or len(title) > 180:
@@ -235,7 +234,7 @@ async def event_title_received(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.message(ReminderEventForm.event_date, F.text, ~CommandStart())
+@router.message(ReminderEventForm.event_date, F.text, ~F.text.in_({"❌ انصراف"}), ~CommandStart())
 async def event_date_received(message: Message, state: FSMContext) -> None:
     try:
         event_date = parse_jalali_date(message.text or "")
@@ -250,7 +249,7 @@ async def event_date_received(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.message(ReminderEventForm.details, F.text, ~CommandStart())
+@router.message(ReminderEventForm.details, F.text, ~F.text.in_({"❌ انصراف"}), ~CommandStart())
 async def event_details_received(message: Message, state: FSMContext, session: AsyncSession) -> None:
     data = await state.get_data()
     owner = await _owner(session, message.from_user)
@@ -346,7 +345,6 @@ async def preview_reminder(callback: CallbackQuery, session: AsyncSession) -> No
     if owner is None or class_id is None:
         return
     body = await current_reminder_body(session, class_id)
-    events = await list_events(session, class_id)
     targets = await eligible_targets(
         session,
         (await find_class104(session))[0],
@@ -418,6 +416,7 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
         await callback.answer("حداقل یک مقصد باید فعال باشد؛ ارسال خودکار متوقف شد.", show_alert=True)
     else:
         await callback.answer("تنظیمات ذخیره شد.")
+    await callback.message.edit_reply_markup(reply_markup=None)
     await reminder_settings(callback, session)
 
 
@@ -433,7 +432,7 @@ async def reminder_interval_start(callback: CallbackQuery, session: AsyncSession
     await callback.message.answer("فاصلهٔ ارسال را به ساعت وارد کنید (عدد صحیح بین ۱ تا ۱۶۸):", reply_markup=cancel_kb())
 
 
-@router.message(ReminderIntervalForm.hours, F.text, ~CommandStart())
+@router.message(ReminderIntervalForm.hours, F.text, ~F.text.in_({"❌ انصراف"}), ~CommandStart())
 async def reminder_interval_received(message: Message, state: FSMContext, session: AsyncSession) -> None:
     try:
         raw_hours = (message.text or "").strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
