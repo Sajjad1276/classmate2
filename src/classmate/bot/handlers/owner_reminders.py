@@ -241,6 +241,9 @@ async def event_date_received(message: Message, state: FSMContext) -> None:
     except ValueError as exc:
         await message.answer(f"⚠️ {escape(str(exc))}\nتاریخ را دوباره وارد کنید.")
         return
+    if event_date <= datetime.now(ZoneInfo("Asia/Tehran")).date():
+        await message.answer("تاریخ رویداد باید بعد از امروز باشد؛ یادآوری‌ها فقط روزهای آینده را نشان می‌دهند.")
+        return
     await state.update_data(event_date=event_date.isoformat())
     await state.set_state(ReminderEventForm.details)
     await message.answer(
@@ -385,11 +388,13 @@ async def reminder_settings(
         f"فاصلهٔ ارسال: {settings.interval_hours} ساعت\n"
         f"گروه کلاس: {'فعال' if settings.send_to_group else 'غیرفعال'}\n"
         f"پیام خصوصی: {'فعال' if settings.send_to_private else 'غیرفعال'}\n\n"
-        "تغییر تنظیمات در پایگاه داده ذخیره می‌شود. دیپلوی زمان‌بندی را از نو آغاز نمی‌کند."
+        "قالب متن نیز از همین پنل ویرایش می‌شود.\\n"
+        "تغییر تنظیمات در پایگاه داده ذخیره می‌شود و دیپلوی زمان‌بندی را از نو آغاز نمی‌کند."
     )
     markup = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⏸ توقف ارسال خودکار" if settings.enabled else "▶️ فعال‌سازی ارسال خودکار", callback_data="owner_reminders:toggle:enabled")],
         [InlineKeyboardButton(text="تغییر فاصلهٔ ارسال", callback_data="owner_reminders:interval")],
+        [InlineKeyboardButton(text="✍️ ویرایش قالب متن یادآوری", callback_data="owner_reminders:template")],
         [InlineKeyboardButton(text=f"{'✅' if settings.send_to_group else '⬜'} گروه کلاس", callback_data="owner_reminders:toggle:group")],
         [InlineKeyboardButton(text=f"{'✅' if settings.send_to_private else '⬜'} کاربران خصوصی", callback_data="owner_reminders:toggle:private")],
         [InlineKeyboardButton(text="‹ بازگشت", callback_data="owner_reminders:home", style="danger")],
