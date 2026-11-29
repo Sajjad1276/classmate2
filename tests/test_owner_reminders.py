@@ -187,3 +187,16 @@ def test_custom_message_template_controls_complete_reminder_text():
     assert "امتحان ریاضی" in text
     assert text.endswith("پایان پیام")
     assert "◈ برنامهٔ پیش‌رو" not in text
+
+
+@pytest.mark.asyncio
+async def test_new_reminder_settings_start_disabled_without_next_send(world):
+    from classmate.services.owner_reminders import get_or_create_settings
+
+    settings = await get_or_create_settings(
+        world["session"], world["class"].id, actor_id=world["manager"].id
+    )
+    assert settings.enabled is False
+    assert settings.interval_hours == 8
+    assert settings.next_send_at is None
+    assert "{events}" in settings.message_template
