@@ -56,7 +56,7 @@ def parse_jalali_date(value: str) -> date:
     try:
         year, month, day = (int(part) for part in parts)
         return jdatetime.date(year, month, day).togregorian()
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("تاریخ شمسی معتبر نیست؛ سال، ماه و روز را بررسی کنید.") from exc
 
 
@@ -107,7 +107,6 @@ async def get_or_create_settings(
     )
     if settings is not None:
         return settings
-    now = datetime.now(timezone.utc)
     settings = ClassReminderSettings(
         class_id=class_id,
         enabled=False,
@@ -115,7 +114,7 @@ async def get_or_create_settings(
         message_template=DEFAULT_MESSAGE_TEMPLATE,
         send_to_group=True,
         send_to_private=True,
-        next_send_at=now + timedelta(hours=DEFAULT_INTERVAL_HOURS),
+        next_send_at=None,
         last_enqueued_at=None,
         updated_by=actor_id,
     )
