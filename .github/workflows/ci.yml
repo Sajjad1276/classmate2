@@ -49,6 +49,9 @@ jobs:
           DATABASE_URL: ${{ env.POSTGRES_TEST_URL }}
         run: alembic upgrade head
 
+      - name: SQLite migration compatibility (fresh + legacy databases)
+        run: pytest -q tests/test_migrations.py
+
       - name: Owner-managed reminder system regressions
         run: pytest -q tests/test_owner_reminders.py
 
