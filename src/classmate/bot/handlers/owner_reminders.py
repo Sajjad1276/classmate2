@@ -1,6 +1,7 @@
 """Owner UI for database-managed class reminder events and delivery policy."""
 
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from html import escape
 
 from aiogram import F, Router
@@ -92,7 +93,7 @@ async def _home_text(session: AsyncSession, class_id: int) -> str:
     settings = await get_or_create_settings(session, class_id)
     events = await list_events(session, class_id, active_only=True)
     now = datetime.now(timezone.utc)
-    future_count = sum(1 for event in events if event.event_date > now.astimezone(timezone.utc).date())
+    future_count = sum(1 for event in events if event.event_date > now.astimezone(ZoneInfo("Asia/Tehran")).date())
     next_send = (
         jalali_datetime(settings.next_send_at, "Asia/Tehran")
         if settings.next_send_at is not None
@@ -273,6 +274,7 @@ async def event_details_received(message: Message, state: FSMContext, session: A
             return
         event.title = data["title"]
         event.event_date = event_date
+        event.is_active = True
         event.details = details
         event.updated_by = owner.id
         action = "ویرایش شد"
@@ -345,30 +347,33 @@ async def preview_reminder(callback: CallbackQuery, session: AsyncSession) -> No
         return
     body = await current_reminder_body(session, class_id)
     events = await list_events(session, class_id)
-    group_target, private_targets = await eligible_targets(
+    targets = await eligible_targets(
         session,
         (await find_class104(session))[0],
         to_group=True,
         to_private=True,
     )
+    group_target = any(target["target_type"] == "group" for target in targets)
+    private_count = sum(1 for target in targets if target["target_type"] == "private")
     if not body:
         body = "برای روزهای آینده رویداد فعالی ثبت نشده است."
     text = (
         "👁 <b>پیش‌نمایش متن یادآوری</b>\n\n"
         f"{body}\n\n"
         f"مقصد گروه: {'متصل' if group_target else 'متصل نیست'}\n"
-        f"اعضای خصوصی واجد شرایط: {len(private_targets)}"
+        f"اعضای خصوصی واجد شرایط: {private_count}"
     )
     await callback.answer()
     await _edit_or_answer(callback.message, text, _back_markup())
 
 
 @router.callback_query(F.data == "owner_reminders:settings")
-async def reminder_settings(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
+async def reminder_settings(callback: CallbackQuery, session: AsyncSession, state: FSMContext | None = None) -> None:
     owner, class_id = await _private_owner_callback(callback, session)
     if owner is None or class_id is None:
         return
-    await state.clear()
+    if state is not None:
+        await state.clear()
     settings = await get_or_create_settings(session, class_id, actor_id=owner.id)
     text = (
         "⚙️ <b>تنظیمات ارسال خودکار</b>\n\n"
@@ -413,12 +418,7 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
         await callback.answer("حداقل یک مقصد باید فعال باشد؛ ارسال خودکار متوقف شد.", show_alert=True)
     else:
         await callback.answer("تنظیمات ذخیره شد.")
-    await reminder_settings(callback, session, _state_noop())
-
-
-async def _state_noop():
-    # Callback helper accepts an FSMContext; this lightweight object is not used.
-    return None
+    await reminder_settings(callback, session)
 
 
 @router.callback_query(F.data == "owner_reminders:interval")
@@ -436,7 +436,8 @@ async def reminder_interval_start(callback: CallbackQuery, session: AsyncSession
 @router.message(ReminderIntervalForm.hours, F.text, ~CommandStart())
 async def reminder_interval_received(message: Message, state: FSMContext, session: AsyncSession) -> None:
     try:
-        hours = int(normalize for normalize in [(message.text or "").strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))][0])
+        raw_hours = (message.text or "").strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+        hours = int(raw_hours)
     except ValueError:
         await message.answer("فقط عدد صحیح بین ۱ تا ۱۶۸ را وارد کنید.")
         return
