@@ -442,12 +442,16 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
                 await reminder_settings(callback, session, answer=False)
                 return
             context = await find_class104(session)
-            targets = await eligible_targets(
-                session,
-                context[0] if context else None,
-                to_group=settings.send_to_group,
-                to_private=settings.send_to_private,
-            ) if context else []
+            targets = (
+                await eligible_targets(
+                    session,
+                    context[0],
+                    to_group=settings.send_to_group,
+                    to_private=settings.send_to_private,
+                )
+                if context is not None
+                else []
+            )
             if not targets:
                 await callback.answer("هیچ مقصد قابل‌ارسالی ندارید؛ ابتدا گروه کلاس یا کاربران خصوصی فعال را آماده کنید.", show_alert=True)
                 await reminder_settings(callback, session, answer=False)
