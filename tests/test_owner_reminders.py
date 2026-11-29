@@ -165,3 +165,25 @@ async def test_manual_campaign_does_not_change_automatic_clock(world):
     assert replay_queued == 0
     assert await session.scalar(select(func.count(ClassReminderCampaign.id))) == 1
     assert await session.scalar(select(func.count(TelegramOutbox.id))) == 1
+
+
+def test_custom_message_template_controls_complete_reminder_text():
+    event = ClassReminderEvent(
+        id=1,
+        event_type="exam",
+        title="امتحان ریاضی",
+        details="فصل دوم",
+        event_date=date(2026, 12, 2),
+        is_active=True,
+    )
+    text = render_reminder_body(
+        [event],
+        today=date(2026, 11, 29),
+        class_name="کلاس دهم ۱۰۴",
+        message_template="سلام {class_name} | {current_date}\\n{events}\\nپایان پیام",
+    )
+    assert text.startswith("سلام کلاس دهم ۱۰۴ | ")
+    assert "چهارشنبه | ۱۴۰۵/۰۹/۱۱" in text
+    assert "امتحان ریاضی" in text
+    assert text.endswith("پایان پیام")
+    assert "◈ برنامهٔ پیش‌رو" not in text
