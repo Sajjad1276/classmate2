@@ -86,19 +86,17 @@ def upgrade() -> None:
         {"title": "◈ برنامهٔ پیش‌رو و یادآوری‌ها — کلاس دهم ۱۰۴"},
     ).scalars().all()
     if legacy_ids:
-        connection.execute(
-            sa.text(
-                "UPDATE reminder_jobs SET status = 'cancelled', locked_at = NULL "
-                "WHERE entity_type = 'announcement' "
-                "AND entity_id = ANY(:ids) "
-                "AND status IN ('pending', 'retry', 'processing')"
-            ),
-            {"ids": list(legacy_ids)},
-        )
-        connection.execute(
-            sa.text("UPDATE announcements SET is_active = FALSE WHERE id = ANY(:ids)"),
-            {"ids": list(legacy_ids)},
-        )
+        ids_clause = sa.text(
+            "UPDATE reminder_jobs SET status = 'cancelled', locked_at = NULL "
+            "WHERE entity_type = 'announcement' "
+            "AND entity_id IN :ids "
+            "AND status IN ('pending', 'retry', 'processing')"
+        ).bindparams(sa.bindparam("ids", expanding=True))
+        connection.execute(ids_clause, {"ids": list(legacy_ids)})
+        announcements_clause = sa.text(
+            "UPDATE announcements SET is_active = FALSE WHERE id IN :ids"
+        ).bindparams(sa.bindparam("ids", expanding=True))
+        connection.execute(announcements_clause, {"ids": list(legacy_ids)})
 
 
 def downgrade() -> None:
