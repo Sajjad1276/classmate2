@@ -685,11 +685,14 @@ async def reminder_history(callback: CallbackQuery, session: AsyncSession) -> No
         failed = await session.scalar(select(func.count(TelegramOutbox.id)).where(
             TelegramOutbox.idempotency_key.like(prefix), TelegramOutbox.status == OutboxStatus.FAILED
         )) or 0
+        cancelled = await session.scalar(select(func.count(TelegramOutbox.id)).where(
+            TelegramOutbox.idempotency_key.like(prefix), TelegramOutbox.status == OutboxStatus.CANCELLED
+        )) or 0
         created = jalali_datetime(item.created_at, "Asia/Tehran")
         kind = "دستی" if item.kind == "manual" else "خودکار"
         lines.append(
             f"• <b>{kind}</b> | {created}\n"
-            f"  صف: {item.queued_count}/{item.recipient_count} | موفق: {sent} | در انتظار: {pending} | ناموفق: {failed}"
+            f"  صف: {item.queued_count}/{item.recipient_count} | موفق: {sent} | در انتظار: {pending} | ناموفق: {failed} | لغوشده: {cancelled}"
         )
     if not campaigns:
         lines.append("هنوز کمپینی ثبت نشده است.")
