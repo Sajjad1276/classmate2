@@ -222,11 +222,17 @@ async def edit_event_start(callback: CallbackQuery, session: AsyncSession, state
         return
     await state.clear()
     await state.update_data(mode="edit", class_id=class_id, event_id=event_id, event_type=event.event_type)
-    await state.set_state(ReminderEventForm.title)
     await callback.answer()
     await callback.message.answer(
-        f"عنوان فعلی: <b>{escape(event.title)}</b>\nعنوان جدید را بفرستید:",
-        reply_markup=cancel_kb(),
+        f"✏️ <b>ویرایش رویداد: {escape(event.title)}</b>\nنوع جدید رویداد را انتخاب کنید:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📚 تدریس", callback_data="owner_reminders:type:lesson")],
+            [InlineKeyboardButton(text="📝 امتحان", callback_data="owner_reminders:type:exam")],
+            [InlineKeyboardButton(text="✏️ تکلیف", callback_data="owner_reminders:type:homework")],
+            [InlineKeyboardButton(text="📣 اطلاعیه", callback_data="owner_reminders:type:notice")],
+            [InlineKeyboardButton(text="📌 سایر موارد", callback_data="owner_reminders:type:other")],
+            [InlineKeyboardButton(text="❌ لغو", callback_data="owner_reminders:home", style="danger")],
+        ]),
     )
 
 
@@ -284,6 +290,7 @@ async def event_details_received(message: Message, state: FSMContext, session: A
             await state.clear()
             await message.answer("رویداد پیدا نشد؛ عملیات لغو شد.")
             return
+        event.event_type = data["event_type"]
         event.title = data["title"]
         event.event_date = event_date
         event.is_active = True
