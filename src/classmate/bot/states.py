@@ -22,3 +22,17 @@ class GroupLinkForm(StatesGroup):
 class BroadcastForm(StatesGroup):
     content = State()
     confirm = State()
+
+
+class ReminderEventForm(StatesGroup):
+    title = State()
+    event_date = State()
+    details = State()
+
+
+class ReminderIntervalForm(StatesGroup):
+    hours = State()
+
+
+class ReminderSendForm(StatesGroup):
+    confirm = State()
