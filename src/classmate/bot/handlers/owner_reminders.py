@@ -294,8 +294,7 @@ async def event_details_received(message: Message, state: FSMContext, session: A
         ))
         action = "ثبت شد"
     settings = await get_or_create_settings(session, class_id, actor_id=owner.id)
-    if settings.enabled:
-        settings.next_send_at = datetime.now(timezone.utc)
+    settings.updated_by = owner.id
     await session.flush()
     await state.clear()
     await message.answer(
