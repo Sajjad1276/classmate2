@@ -701,7 +701,11 @@ async def reminder_history(callback: CallbackQuery, session: AsyncSession) -> No
     await _edit_or_answer(callback.message, "\n\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons))
 
 
-@router.message(F.text == "❌ انصراف")
+@router.message(ReminderEventForm.title, F.text == "❌ انصراف")
+@router.message(ReminderEventForm.event_date, F.text == "❌ انصراف")
+@router.message(ReminderEventForm.details, F.text == "❌ انصراف")
+@router.message(ReminderIntervalForm.hours, F.text == "❌ انصراف")
+@router.message(ReminderTemplateForm.template, F.text == "❌ انصراف")
 async def cancel_reminder_wizard(message: Message, state: FSMContext, session: AsyncSession) -> None:
     await state.clear()
     owner = await _owner(session, message.from_user)
