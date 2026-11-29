@@ -344,6 +344,7 @@ async def delete_event_confirm(callback: CallbackQuery, session: AsyncSession) -
         await callback.answer("رویداد پیدا نشد.", show_alert=True)
         return
     event.is_active = False
+    event.updated_by = owner.id
     settings = await get_or_create_settings(session, class_id, actor_id=owner.id)
     settings.updated_by = owner.id
     await callback.answer("رویداد غیرفعال شد.")
@@ -364,6 +365,9 @@ async def preview_reminder(callback: CallbackQuery, session: AsyncSession) -> No
     )
     group_target = any(target["target_type"] == "group" for target in targets)
     private_count = sum(1 for target in targets if target["target_type"] == "private")
+    if body and len(body) > 4096:
+        await callback.answer("متن یادآوری از محدودیت تلگرام بیشتر است؛ رویدادها یا قالب را کوتاه کنید.", show_alert=True)
+        return
     if not body:
         body = "برای روزهای آینده رویداد فعالی ثبت نشده است."
     text = (
