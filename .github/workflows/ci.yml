@@ -49,7 +49,10 @@ jobs:
           DATABASE_URL: ${{ env.POSTGRES_TEST_URL }}
         run: alembic upgrade head
 
-      - name: Class 104 eight-hour reminder regressions
+      - name: Owner-managed reminder system regressions
+        run: pytest -q tests/test_owner_reminders.py
+
+      - name: Legacy Class 104 reminder regression checks
         run: pytest -q tests/test_class_plans.py
 
       - name: Focused navigation and group-link regressions
