@@ -450,7 +450,7 @@ class ClassReminderSettings(TimestampMixin, Base):
     class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), nullable=False, index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     interval_hours: Mapped[int] = mapped_column(Integer, default=8, nullable=False)
-    message_template: Mapped[str] = mapped_column(Text, nullable=False, default="⌯ یادآوری برنامهٔ {class_name}\\n\\n◈ برنامهٔ پیش‌رو\\n\\n{events}\\n\\nᯓ ClassMate")
+    message_template: Mapped[str] = mapped_column(Text, nullable=False, default="⌯ یادآوری برنامهٔ {class_name}\n\n◈ برنامهٔ پیش‌رو\n\n{events}\n\nᯓ ClassMate")
     send_to_group: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     send_to_private: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     next_send_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
