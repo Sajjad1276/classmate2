@@ -36,3 +36,6 @@ class ReminderIntervalForm(StatesGroup):
 
 class ReminderSendForm(StatesGroup):
     confirm = State()
+
+class ReminderTemplateForm(StatesGroup):
+    template = State()
