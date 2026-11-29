@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from html import escape
+from uuid import uuid4
 
 from aiogram import F, Router
 from aiogram.filters import CommandStart
@@ -336,8 +337,7 @@ async def delete_event_confirm(callback: CallbackQuery, session: AsyncSession) -
         return
     event.is_active = False
     settings = await get_or_create_settings(session, class_id, actor_id=owner.id)
-    if settings.enabled:
-        settings.next_send_at = datetime.now(timezone.utc)
+    settings.updated_by = owner.id
     await callback.answer("رویداد غیرفعال شد.")
     await _edit_or_answer(callback.message, "✅ رویداد غیرفعال شد؛ در یادآوری‌های آینده نمایش داده نمی‌شود.", _back_markup("owner_reminders:events:0"))
 
@@ -472,8 +472,6 @@ async def reminder_template_received(message: Message, state: FSMContext, sessio
     settings = await get_or_create_settings(session, int(data["class_id"]), actor_id=owner.id)
     settings.message_template = template
     settings.updated_by = owner.id
-    if settings.enabled:
-        settings.next_send_at = datetime.now(timezone.utc)
     await session.flush()
     await state.clear()
     await message.answer(
@@ -575,7 +573,7 @@ async def manual_send_preview(callback: CallbackQuery, session: AsyncSession, st
         await callback.answer("برای این مقصد هیچ مخاطب واجد شرایطی وجود ندارد.", show_alert=True)
         return
     await state.clear()
-    await state.update_data(class_id=class_id, destination=dest)
+    await state.update_data(class_id=class_id, destination=dest, campaign_id=uuid4().hex)
     await state.set_state(ReminderSendForm.confirm)
     await callback.answer()
     await _edit_or_answer(
@@ -626,6 +624,8 @@ async def manual_send_confirm(callback: CallbackQuery, session: AsyncSession, st
         targets=targets,
         kind="manual",
         actor_id=owner.id,
+        dedupe_key=f"manual:{class_id}:{data['campaign_id']}",
+        campaign_id=str(data["campaign_id"]),
     )
     await state.clear()
     await callback.answer("ارسال در صف ثبت شد.")
