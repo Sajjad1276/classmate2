@@ -39,6 +39,7 @@ EVENT_LABELS = {
 }
 WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"]
 DEFAULT_INTERVAL_HOURS = 8
+DEFAULT_MESSAGE_TEMPLATE = "⌯ یادآوری برنامهٔ {class_name}\\n\\n◈ برنامهٔ پیش‌رو\\n\\n{events}\\n\\nᯓ ClassMate"
 BATCH_SIZE = 200
 
 
@@ -111,6 +112,7 @@ async def get_or_create_settings(
         class_id=class_id,
         enabled=False,
         interval_hours=DEFAULT_INTERVAL_HOURS,
+        message_template=DEFAULT_MESSAGE_TEMPLATE,
         send_to_group=True,
         send_to_private=True,
         next_send_at=now + timedelta(hours=DEFAULT_INTERVAL_HOURS),
@@ -137,12 +139,18 @@ async def list_events(
     )
 
 
-def render_reminder_body(events: list[ClassReminderEvent], *, today: date) -> str:
+def render_reminder_body(
+    events: list[ClassReminderEvent],
+    *,
+    today: date,
+    message_template: str = DEFAULT_MESSAGE_TEMPLATE,
+    class_name: str = "کلاس دهم ۱۰۴",
+) -> str:
     future = [event for event in events if event.is_active and event.event_date > today]
     future.sort(key=lambda event: (event.event_date, event.id))
     if not future:
         return ""
-    lines = ["⌯ یادآوری برنامهٔ کلاس ۱۰۴", "", "◈ برنامهٔ پیش‌رو"]
+    lines: list[str] = []
     current_day: date | None = None
     for event in future:
         if current_day != event.event_date:
@@ -170,13 +178,22 @@ async def current_reminder_body(
     pair = context.one_or_none()
     if pair is None:
         return ""
-    _, school = pair
+    class_group, school = pair
+    settings = await session.scalar(
+        select(ClassReminderSettings).where(ClassReminderSettings.class_id == class_id)
+    )
+    template = settings.message_template if settings is not None else DEFAULT_MESSAGE_TEMPLATE
     try:
         zone = ZoneInfo(school.timezone or "Asia/Tehran")
     except Exception:
         zone = ZoneInfo("Asia/Tehran")
     today = (now or datetime.now(timezone.utc)).astimezone(zone).date()
-    return render_reminder_body(await list_events(session, class_id), today=today)
+    return render_reminder_body(
+        await list_events(session, class_id),
+        today=today,
+        message_template=template,
+        class_name=class_group.name,
+    )
 
 
 async def eligible_targets(
@@ -333,9 +350,12 @@ async def enqueue_due_class_reminders(
             zone = ZoneInfo("Asia/Tehran")
         today = now.astimezone(zone).date()
         content = render_reminder_body(
-            await list_events(session, class_group.id), today=today
+            await list_events(session, class_group.id),
+            today=today,
+            message_template=settings.message_template,
+            class_name=class_group.name,
         )
-        if not content:
+        if not content or len(content) > 4096:
             settings.next_send_at = now + timedelta(hours=settings.interval_hours)
             continue
         targets = await eligible_targets(
