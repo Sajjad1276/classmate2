@@ -348,6 +348,8 @@ async def enqueue_due_class_reminders(
             settings.next_send_at = now + timedelta(hours=settings.interval_hours)
             continue
         slot = settings.next_send_at or now
+        if slot.tzinfo is None:
+            slot = slot.replace(tzinfo=timezone.utc)
         slot_key = f"automatic:{class_group.id}:{int(slot.timestamp())}"
         try:
             _, queued = await queue_reminder_campaign(
