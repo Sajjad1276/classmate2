@@ -32,11 +32,6 @@ def upgrade() -> None:
             server_default=DEFAULT_TEMPLATE,
         ),
     )
-    op.alter_column(
-        "class_reminder_settings",
-        "message_template",
-        server_default=None,
-    )
 
 
 def downgrade() -> None:
