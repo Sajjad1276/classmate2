@@ -423,7 +423,7 @@ async def test_student_enrollment_rejects_inactive_class_or_school(world):
     session = world["session"]
     world["school"].is_active = False
 
-    with pytest.raises(ValueError, match="فعّال نیست"):
+    with pytest.raises(ValueError, match="کلاس فعال نیست"):
         await activate_student_membership(
             session, world["class"].id, world["student"].id
         )
