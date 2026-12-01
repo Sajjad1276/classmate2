@@ -23,6 +23,7 @@ async def test_postgres_outbox_is_durable_and_claims_respect_skip_locked():
     try:
         # This URL is a dedicated ephemeral GitHub Actions service database.
         async with engine.begin() as connection:
+            await connection.exec_driver_sql("DROP TABLE IF EXISTS homework_submissions CASCADE")
             await connection.run_sync(Base.metadata.drop_all)
             await connection.run_sync(Base.metadata.create_all)
 
@@ -131,5 +132,6 @@ async def test_postgres_outbox_is_durable_and_claims_respect_skip_locked():
             assert count == 2
     finally:
         async with engine.begin() as connection:
+            await connection.exec_driver_sql("DROP TABLE IF EXISTS homework_submissions CASCADE")
             await connection.run_sync(Base.metadata.drop_all)
         await engine.dispose()

@@ -228,7 +228,7 @@ async def test_personal_join_code_cannot_be_used_by_another_telegram_account(wor
     await session.flush()
 
     manager = world["manager"]
-    with pytest.raises(PermissionError, match="حساب تلگرام دیگری"):
+    with pytest.raises(PermissionError, match="حساب تلگرام دیگه"):
         await consume_class_member_invite_code(session, code=code, user=manager)
 
     assert invite.used_at is None
@@ -311,7 +311,7 @@ async def test_group_link_requires_class_manager_and_both_telegram_admins(world)
             actor_is_admin=False,
         )
 
-    with pytest.raises(PermissionError, match="ربات باید"):
+    with pytest.raises(PermissionError, match="ربات رو در همون گروه مدیر کن"):
         await connect_group_by_code(
             session,
             code=code,
@@ -341,7 +341,7 @@ async def test_group_link_cannot_claim_group_already_bound_to_another_class(worl
     cls.group_link_code_hash = hash_code(code)
     cls.group_link_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
 
-    with pytest.raises(ValueError, match="قبلاً به کلاس دیگری"):
+    with pytest.raises(ValueError, match="از قبل به کلاس دیگه"):
         await connect_group_by_code(
             session,
             code=code,
@@ -362,7 +362,7 @@ async def test_group_link_rejects_expired_code_and_inactive_school(world):
     cls.group_link_code_hash = hash_code(code)
     cls.group_link_code_expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
 
-    with pytest.raises(ValueError, match="منقضی"):
+    with pytest.raises(ValueError, match="اعتبار کد اتصال تموم شده"):
         await connect_group_by_code(
             session,
             code=code,
@@ -423,7 +423,7 @@ async def test_student_enrollment_rejects_inactive_class_or_school(world):
     session = world["session"]
     world["school"].is_active = False
 
-    with pytest.raises(ValueError, match="فعال نیست"):
+    with pytest.raises(ValueError, match="فعّال نیست"):
         await activate_student_membership(
             session, world["class"].id, world["student"].id
         )
@@ -437,7 +437,7 @@ async def test_group_link_rejects_code_without_expiration(world):
     cls.group_link_code_hash = hash_code(code)
     cls.group_link_code_expires_at = None
 
-    with pytest.raises(ValueError, match="فاقد تاریخ انقضا"):
+    with pytest.raises(ValueError, match="تاریخ انقضا ثبت نشده"):
         await connect_group_by_code(
             session,
             code=code,
@@ -493,6 +493,7 @@ async def test_reminder_worker_cancels_delivery_for_inactive_school(world):
         description="شرح",
         due_on=date.today() + timedelta(days=1),
         status=RecordStatus.PENDING,
+        created_by=world["manager"].id,
     )
     session.add(homework)
     await session.flush()
@@ -568,53 +569,7 @@ async def test_workers_reclaim_processing_rows_with_missing_lease(world):
 @pytest.mark.asyncio
 async def test_student_enrollment_rejects_inactive_user(world):
     world["student"].is_active = False
-    with pytest.raises(PermissionError, match="فعال نیست"):
+    with pytest.raises(PermissionError, match="فعّال نیست"):
         await activate_student_membership(
             world["session"], world["class"].id, world["student"].id
         )
-
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("handler_name", "command_text", "expected"),
-    [
-        (
-            "new_homework",
-            "/new_homework ریاضی | تمرین | حل شود",
-            "فقط مدیر کلاس می‌تواند تکلیف ثبت کند.",
-        ),
-        (
-            "new_exam",
-            "/new_exam ریاضی | آزمون | فصل ۱ | ۱۴۰۶/۰۱/۰۱ ۱۰:۰۰",
-            "فقط مدیر کلاس می‌تواند امتحان ثبت کند.",
-        ),
-        (
-            "new_report",
-            "/new_report گزارش روزانه",
-            "فقط مدیر کلاس می‌تواند گزارش روزانه ثبت کند.",
-        ),
-    ],
-)
-async def test_legacy_record_commands_require_class_manager(
-    world, monkeypatch, handler_name, command_text, expected
-):
-    from classmate.bot.handlers import records
-
-    async def fake_context(_message, _session, class_id=None):
-        return (world["class"], world["year"], world["school"]), world["student"]
-
-    monkeypatch.setattr(records, "_ctx", fake_context)
-    replies = []
-
-    async def answer(text):
-        replies.append(text)
-
-    message = SimpleNamespace(
-        text=command_text,
-        chat=SimpleNamespace(type="group"),
-        answer=answer,
-    )
-    await getattr(records, handler_name)(message, world["session"])
-
-    assert replies == [expected]

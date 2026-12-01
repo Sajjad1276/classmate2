@@ -57,7 +57,7 @@ async def test_student_invite_rejects_a_different_telegram_user(world):
     session.add(invitation)
     await session.flush()
 
-    with pytest.raises(PermissionError, match="حساب تلگرام دیگری"):
+    with pytest.raises(PermissionError, match="حساب تلگرام دیگه"):
         await consume_class_member_invite_code(
             session,
             code=code,
@@ -153,7 +153,7 @@ async def test_shared_class_code_reactivates_suspended_student_but_not_manager(w
         )
     )
     manager_membership.is_active = False
-    with pytest.raises(PermissionError, match="نقش مدیریتی"):
+    with pytest.raises(PermissionError, match="دسترسی مدیریتی"):
         await consume_class_member_join_code(session, code=code, user=world["manager"])
     assert manager_membership.is_active is False
     assert manager_membership.role == Role.CLASS_MANAGER
@@ -168,7 +168,7 @@ async def test_shared_class_code_rejects_expired_code_and_inactive_class(world):
     world["class"].member_join_code_hash = hash_code(code)
     world["class"].member_join_code_expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
 
-    with pytest.raises(ValueError, match="منقضی"):
+    with pytest.raises(ValueError, match="تموم شده"):
         await consume_class_member_join_code(session, code=code, user=world["student"])
 
     world["class"].member_join_code_expires_at = None
@@ -311,4 +311,4 @@ async def test_native_join_button_keeps_input_state_after_wrong_code(world):
 
     state.clear.assert_not_awaited()
     message.answer.assert_awaited_once()
-    assert "دوباره بفرستید" in message.answer.await_args.args[0]
+    assert "کد رو دوباره بفرست" in message.answer.await_args.args[0]

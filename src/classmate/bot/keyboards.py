@@ -10,15 +10,17 @@ from aiogram.types import (
 
 def main_menu(*, is_owner: bool = False) -> ReplyKeyboardMarkup:
     """Keep only the four primary entry points on the persistent keyboard."""
+    join_row = [KeyboardButton(text="🔑 ورود با کد دعوت", style="success")]
+    if is_owner:
+        join_row.append(KeyboardButton(text="🔴 مدیریت", style="danger"))
+
     keyboard = [
         [
             KeyboardButton(text="📊 وضعیت امروز", style="primary"),
             KeyboardButton(text="📚 بخش آموزشی", style="primary"),
         ],
-        [
-            KeyboardButton(text="🏫 کلاس‌های من"),
-            KeyboardButton(text="🔑 ورود با کد دعوت", style="success"),
-        ],
+        [KeyboardButton(text="🏫 کلاس‌های من")],
+        join_row,
         [KeyboardButton(text="🧰 امکانات بیشتر")],
     ]
     return ReplyKeyboardMarkup(

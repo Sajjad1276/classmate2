@@ -36,7 +36,7 @@ async def test_existing_group_gets_first_recurring_invite_immediately(world) -> 
     job = await world["session"].scalar(select(ReminderJob))
     assert job is not None
     assert job.button_url == "https://t.me/Classmatepro_bot?start=join_CURRENTJOIN42"
-    assert job.scheduled_at == start
+    assert job.scheduled_at.replace(tzinfo=timezone.utc) == start
 
     # A queued first message must not be force-enqueued again before delivery.
     repeated = await schedule_group_invite_reminders(
@@ -115,4 +115,4 @@ async def test_legacy_hash_only_group_rotates_once_and_sends_immediately(world) 
     job = await world["session"].scalar(select(ReminderJob))
     assert job is not None
     assert job.button_url.endswith(f"join_{class_group.member_join_code_token}")
-    assert job.scheduled_at == now
+    assert job.scheduled_at.replace(tzinfo=timezone.utc) == now

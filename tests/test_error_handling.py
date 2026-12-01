@@ -19,8 +19,8 @@ class FakeState:
         (ValueError("bad input"), "ورودی قابل پردازش نیست"),
         (TypeError("bad type"), "ورودی قابل پردازش نیست"),
         (IndexError("missing"), "ورودی قابل پردازش نیست"),
-        (PermissionError("denied"), "دسترسی ندارید"),
-        (RuntimeError("internal"), "خطای موقت رخ داد"),
+        (PermissionError("denied"), "فعّال نیست"),
+        (RuntimeError("internal"), "یه خطای موقت پیش اومد"),
     ],
 )
 async def test_update_error_uses_safe_actionable_message(monkeypatch, exception, expected):
@@ -58,4 +58,4 @@ async def test_update_error_survives_fsm_cleanup_failure(monkeypatch):
 
     event = SimpleNamespace(update=SimpleNamespace(), exception=RuntimeError("db"), update_id=1)
     assert await errors.on_update_error(event, BrokenState()) is True
-    assert sent == ["خطای موقت رخ داد. اطلاعات فرم شما حفظ شده است؛ لطفاً دوباره تلاش کنید."]
+    assert sent == ["یه خطای موقت پیش اومد. اطلاعات فرم از بین نرفته؛ دوباره تلاش کن."]
