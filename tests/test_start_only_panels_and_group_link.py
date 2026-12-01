@@ -62,7 +62,7 @@ async def test_start_deep_link_registers_the_student_in_the_class(world):
 
     state.clear.assert_awaited_once()
     message.answer.assert_awaited()
-    assert "ملحق شدید" in message.answer.await_args_list[0].args[0]
+    assert "عضویتت در کلاس" in message.answer.await_args_list[0].args[0]
     user = await session.scalar(select(User).where(User.telegram_id == student.id))
     assert user is not None
     membership = await session.scalar(
@@ -258,7 +258,7 @@ async def test_group_selection_registers_automatically_and_notifies_both_chats(w
     assert class_group.member_invite_reminder_next_at is not None
     state.clear.assert_awaited_once()
     bot.send_message.assert_awaited_once()
-    assert "ثبت گروه در ClassMate" in bot.send_message.await_args.kwargs["text"]
+    assert "گروه به ClassMate وصل شد" in bot.send_message.await_args.kwargs["text"]
     assert any(
         "گروه با موفقیت ثبت شد" in call.args[0]
         for call in message.answer.await_args_list
@@ -308,7 +308,7 @@ async def test_group_management_panel_reflects_registration_state(world):
     await group_manage_panel(callback, world["session"])
     first_markup = callback.message.edit_text.await_args.kwargs["reply_markup"]
     first_labels = [button.text for row in first_markup.inline_keyboard for button in row]
-    assert "➕ اتصال گروه" in first_labels
+    assert "➕ وصل کردن گروه" in first_labels
 
     class_group.group_chat_id = -1001234567124
     class_group.group_chat_title = "گروه متصل"
@@ -475,7 +475,7 @@ async def test_group_management_panel_shows_live_status_help_and_origin_back(wor
     assert "وضعیت اتصال: ✅" in body
     assert "\\n" not in body
     assert "\n" in body
-    assert "نام گروه: <b>گروه متصل</b>" in body
+    assert "گروه: <b>گروه متصل</b>" in body
     assert f"group:help:{class_group.id}:classes:2" in callbacks
     assert f"group:select:{class_group.id}:classes:2" in callbacks
     assert "ui:classes:2" in callbacks

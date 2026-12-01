@@ -273,7 +273,7 @@ async def test_native_join_button_text_input_uses_shared_class_code(world):
 
     state.clear.assert_awaited_once()
     message.answer.assert_awaited_once()
-    assert "ملحق شدید" in message.answer.await_args.args[0]
+    assert "عضویتت در کلاس" in message.answer.await_args.args[0]
     membership = await session.scalar(
         select(ClassMembership).where(
             ClassMembership.class_id == world["class"].id,
