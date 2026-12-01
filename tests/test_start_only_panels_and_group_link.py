@@ -260,7 +260,7 @@ async def test_group_selection_registers_automatically_and_notifies_both_chats(w
     bot.send_message.assert_awaited_once()
     assert "گروه به ClassMate وصل شد" in bot.send_message.await_args.kwargs["text"]
     assert any(
-        "گروه با موفقیت ثبت شد" in call.args[0]
+        "گروه با موفقیت وصل شد" in call.args[0]
         for call in message.answer.await_args_list
     )
     from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, ReplyKeyboardRemove
@@ -316,7 +316,7 @@ async def test_group_management_panel_reflects_registration_state(world):
     await group_manage_panel(callback, world["session"])
     second_markup = callback.message.edit_text.await_args.kwargs["reply_markup"]
     second_labels = [button.text for row in second_markup.inline_keyboard for button in row]
-    assert "🔄 تغییر گروه متصل" in second_labels
+    assert "🔄 تغییر گروه کلاس" in second_labels
 
 
 
@@ -479,7 +479,7 @@ async def test_group_management_panel_shows_live_status_help_and_origin_back(wor
     assert f"group:help:{class_group.id}:classes:2" in callbacks
     assert f"group:select:{class_group.id}:classes:2" in callbacks
     assert "ui:classes:2" in callbacks
-    assert any("بررسی مجدد" in button.text for button in buttons)
+    assert any("بررسی دوباره" in button.text for button in buttons)
 
 
 
