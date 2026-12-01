@@ -384,7 +384,7 @@ async def test_group_picker_exposes_cancel_and_requires_admin_membership(world):
 
 
 
-def test_main_menu_is_compact_and_secondary_actions_are_in_more_menu():
+def test_main_menu_is_compact_and_owner_management_is_primary():
     from classmate.bot.keyboards import main_menu, more_menu
 
     main_labels = [
@@ -397,9 +397,11 @@ def test_main_menu_is_compact_and_secondary_actions_are_in_more_menu():
         "📚 بخش آموزشی",
         "🏫 کلاس‌های من",
         "🔑 ورود با کد دعوت",
+        "🔴 مدیریت",
         "🧰 امکانات بیشتر",
     ]
     assert "🔔 تنظیم اعلان‌ها" not in main_labels
+    assert "🔴 مدیریت" in main_labels
     assert "⚙️ مدیریت" not in main_labels
     assert "🏫 کلاس‌ها" not in main_labels
 
@@ -559,12 +561,12 @@ async def test_cancel_group_picker_restores_only_previous_inline_panel(world):
 
 
 
-def test_inline_menus_use_one_full_width_button_per_row_and_main_menu_keeps_original_layout():
+def test_inline_menus_use_one_full_width_button_per_row_and_owner_menu_keeps_management_access():
     from classmate.bot.keyboards import class_picker, information_menu, main_menu, more_menu
     from classmate.bot.handlers.phase1 import dashboard_kb
 
     main_rows = main_menu(is_owner=True).keyboard
-    assert [len(row) for row in main_rows] == [2, 2, 1]
+    assert [len(row) for row in main_rows] == [2, 1, 2, 1]
 
     inline_menus = {
         "more": more_menu(is_owner=True).inline_keyboard,
