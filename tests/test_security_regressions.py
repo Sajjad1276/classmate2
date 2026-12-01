@@ -325,8 +325,6 @@ async def test_group_link_requires_class_manager_and_both_telegram_admins(world)
 
 @pytest.mark.asyncio
 async def test_group_link_cannot_claim_group_already_bound_to_another_class(world):
-    from classmate.db.models import ClassGroup
-
     session = world["session"]
     other = ClassGroup(
         academic_year_id=world["year"].id,
