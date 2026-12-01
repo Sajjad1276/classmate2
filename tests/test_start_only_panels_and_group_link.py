@@ -277,7 +277,7 @@ async def test_group_selection_registers_automatically_and_notifies_both_chats(w
         for row in answer_calls[-1].kwargs["reply_markup"].inline_keyboard
         for button in row
     ]
-    assert any(button.text == "‹ بازگشت به فهرست کلاس‌ها" for button in restored_buttons)
+    assert any(button.text == "‹ فهرست کلاس‌ها" for button in restored_buttons)
 
 
 @pytest.mark.asyncio
