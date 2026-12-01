@@ -6,7 +6,7 @@ Learner-facing Telegram classroom companion. ClassMate 2 now focuses exclusively
 - Persistent learner reply keyboard as home
 - Inline panels for class and educational choices
 - Student onboarding through an invitation code
-- Read-only educational views plus homework submission
+- Read-only educational views for each active class
 
 ## Quick start
 ```bash
@@ -18,10 +18,11 @@ docker compose up --build
 ## Learner flows
 1. `/start` → learner menu
 2. **🔑 ورود با کد دعوت** → join an existing class
-3. **🏠 داشبورد من** → upcoming homework, exams and announcements
-4. **🎓 بخش آموزشی** → homework, exams, timetable, daily reports, grades, attendance and polls
-5. **📤 ارسال تکلیف** → submit text, a document or a photo
-6. **🆘 پشتیبانی** → direct support via `@Mizanup`
+3. **📊 وضعیت امروز** → today's timetable, upcoming homework, exams and announcements
+4. **📚 بخش آموزشی** → class calendar, exams, homework, daily reports and announcements
+5. **🏫 کلاس‌های من** → view enrolled classes and manage the linked Telegram group when authorized
+6. **🧰 امکانات بیشتر** → notification preferences, help and support
+7. **🆘 پشتیبانی** → direct support via `@Mizanup`
 
 ## Group association
 Class managers can open **🏫 کلاس‌های من** → **ثبت گروه / مدیریت گروه** and choose a Telegram group from the private bot chat. The Telegram picker requests baseline administrator rights and shows groups where the user is an administrator and ClassMate is already a member. When the manager selects a group, Telegram grants those requested rights where permitted; the bot then verifies both administrator statuses server-side, links the group automatically, and sends confirmation privately and in the group with the learner join link.

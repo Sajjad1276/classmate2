@@ -42,13 +42,13 @@ PAGE_SIZE = 5
 
 def _menu_markup() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📅 مدیریت رویدادهای برنامه", callback_data="owner_reminders:events:0", style="primary")],
+        [InlineKeyboardButton(text="📅 رویدادهای برنامه", callback_data="owner_reminders:events:0", style="primary")],
         [InlineKeyboardButton(text="➕ افزودن رویداد", callback_data="owner_reminders:add", style="success")],
         [InlineKeyboardButton(text="👁 پیش‌نمایش یادآوری", callback_data="owner_reminders:preview")],
         [InlineKeyboardButton(text="⚙️ تنظیمات ارسال خودکار", callback_data="owner_reminders:settings")],
         [InlineKeyboardButton(text="📤 ارسال فوری", callback_data="owner_reminders:send")],
         [InlineKeyboardButton(text="📊 تاریخچهٔ ارسال‌ها", callback_data="owner_reminders:history:0")],
-        [InlineKeyboardButton(text="‹ بازگشت به امکانات بیشتر", callback_data="ui:more", style="danger")],
+        [InlineKeyboardButton(text="‹ امکانات بیشتر", callback_data="ui:more", style="danger")],
     ])
 
 
@@ -77,15 +77,15 @@ async def _private_owner_callback(
     callback: CallbackQuery, session: AsyncSession
 ) -> tuple[User | None, int | None]:
     if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("این بخش فقط در گفت‌وگوی خصوصی در دسترس است.", show_alert=True)
+        await callback.answer("این عملیات رو فقط از گفت‌وگوی خصوصی ربات انجام بده.", show_alert=True)
         return None, None
     owner = await _owner(session, callback.from_user)
     if owner is None:
-        await callback.answer("دسترسی مالک سامانه لازم است.", show_alert=True)
+        await callback.answer("این بخش فقط برای مالک سامانه فعاله.", show_alert=True)
         return None, None
     context = await find_class104(session)
     if context is None:
-        await callback.answer("کلاس دهم ۱۰۴ یکتا و فعال پیدا نشد.", show_alert=True)
+        await callback.answer("کلاس دهم ۱۰۴ به‌صورت یکتا و فعال پیدا نشد. تنظیمات کلاس رو بررسی کن.", show_alert=True)
         return owner, None
     return owner, context[0].id
 
@@ -107,15 +107,15 @@ async def _home_text(session: AsyncSession, class_id: int) -> str:
     )
     state = "🟢 فعال" if settings.enabled else "⚪ متوقف"
     return (
-        "🔔 <b>مدیریت برنامه و یادآوری کلاس ۱۰۴</b>\n\n"
-        f"وضعیت ارسال خودکار: <b>{state}</b>\n"
+        "🔔 <b>برنامه و یادآوری کلاس ۱۰۴</b>\n\n"
+        f"ارسال خودکار: <b>{state}</b>\n"
         f"رویدادهای فعال: <b>{len(events)}</b>\n"
         f"رویدادهای آینده: <b>{future_count}</b>\n"
-        f"فاصلهٔ ارسال: <b>{settings.interval_hours} ساعت</b>\n"
-        f"آخرین نوبت صف خودکار: <b>{last_send}</b>\n"
+        f"فاصله ارسال: <b>{settings.interval_hours} ساعت</b>\n"
+        f"آخرین ثبت در صف: <b>{last_send}</b>\n"
         f"نوبت بعدی: <b>{next_send}</b>\n\n"
-        "محتوا و تاریخ رویدادها را از همین پنل مدیریت کنید.\n"
-        "تغییرات در پایگاه داده ذخیره می‌شوند و با دیپلوی از بین نمی‌روند."
+        "رویدادها و زمان‌بندی یادآوری‌ها رو از همین پنل تنظیم کن.\n"
+        "تغییرات ذخیره می‌شن و با راه‌اندازی دوباره ربات از بین نمی‌رن."
     )
 
 
@@ -141,7 +141,7 @@ async def show_events(callback: CallbackQuery, session: AsyncSession, state: FSM
     total_pages = max(1, (len(events) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = min(max(page, 0), total_pages - 1)
     visible = events[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
-    lines = ["📅 <b>رویدادهای برنامهٔ کلاس ۱۰۴</b>", f"صفحهٔ {page + 1} از {total_pages}", ""]
+    lines = ["📅 <b>رویدادهای برنامه کلاس ۱۰۴</b>", f"صفحهٔ {page + 1} از {total_pages}", ""]
     buttons = []
     for event in visible:
         status = "فعال" if event.is_active else "غیرفعال"
@@ -155,7 +155,7 @@ async def show_events(callback: CallbackQuery, session: AsyncSession, state: FSM
             InlineKeyboardButton(text="🗑 حذف", callback_data=f"owner_reminders:delete:{event.id}", style="danger"),
         ])
     if not visible:
-        lines.append("هنوز رویدادی ثبت نشده است.")
+        lines.append("هنوز رویدادی ثبت نکردی.")
     nav = []
     if page > 0:
         nav.append(InlineKeyboardButton(text="‹ قبلی", callback_data=f"owner_reminders:events:{page - 1}"))
@@ -180,7 +180,7 @@ async def add_event_start(callback: CallbackQuery, session: AsyncSession, state:
     await state.update_data(mode="create", class_id=class_id)
     await callback.answer()
     await callback.message.answer(
-        "نوع رویداد را انتخاب کنید:",
+        "نوع رویداد رو انتخاب کن:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="📚 تدریس", callback_data="owner_reminders:type:lesson")],
             [InlineKeyboardButton(text="📝 امتحان", callback_data="owner_reminders:type:exam")],
@@ -201,13 +201,13 @@ async def choose_event_type(callback: CallbackQuery, state: FSMContext, session:
     data = await state.get_data()
     if data.get("class_id") != class_id:
         await state.clear()
-        await callback.answer("فرم منقضی شده است؛ دوباره شروع کنید.", show_alert=True)
+        await callback.answer("این فرم منقضی شده. دوباره از اول شروع کن.", show_alert=True)
         return
     event_type = (callback.data or "").split(":")[-1]
     await state.update_data(event_type=event_type)
     await state.set_state(ReminderEventForm.title)
     await callback.answer()
-    await callback.message.answer("عنوان رویداد یا نام درس را بفرستید:", reply_markup=cancel_kb())
+    await callback.message.answer("عنوان رویداد یا نام درس رو بفرست:", reply_markup=cancel_kb())
 
 
 @router.callback_query(F.data.regexp(r"^owner_reminders:edit:[0-9]+$"))
@@ -218,13 +218,13 @@ async def edit_event_start(callback: CallbackQuery, session: AsyncSession, state
     event_id = int((callback.data or "").split(":")[-1])
     event = await session.get(ClassReminderEvent, event_id)
     if event is None or event.class_id != class_id:
-        await callback.answer("رویداد پیدا نشد.", show_alert=True)
+        await callback.answer("این رویداد پیدا نشد یا دیگه در دسترس نیست.", show_alert=True)
         return
     await state.clear()
     await state.update_data(mode="edit", class_id=class_id, event_id=event_id, event_type=event.event_type)
     await callback.answer()
     await callback.message.answer(
-        f"✏️ <b>ویرایش رویداد: {escape(event.title)}</b>\nنوع جدید رویداد را انتخاب کنید:",
+        f"✏️ <b>ویرایش رویداد: {escape(event.title)}</b>\nنوع جدید رویداد رو انتخاب کن:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="📚 تدریس", callback_data="owner_reminders:type:lesson")],
             [InlineKeyboardButton(text="📝 امتحان", callback_data="owner_reminders:type:exam")],
@@ -240,12 +240,12 @@ async def edit_event_start(callback: CallbackQuery, session: AsyncSession, state
 async def event_title_received(message: Message, state: FSMContext) -> None:
     title = (message.text or "").strip()
     if not title or len(title) > 180:
-        await message.answer("عنوان باید بین ۱ تا ۱۸۰ نویسه باشد. دوباره بفرستید.")
+        await message.answer("عنوان باید بین ۱ تا ۱۸۰ کاراکتر باشه. دوباره بفرست.")
         return
     await state.update_data(title=title)
     await state.set_state(ReminderEventForm.event_date)
     await message.answer(
-        "تاریخ رویداد را به شمسی وارد کنید؛ نمونه: ۱۴۰۵/۰۹/۱۱",
+        "تاریخ رویداد رو به شمسی بفرست؛ مثلاً ۱۴۰۵/۰۹/۱۱.",
         reply_markup=cancel_kb(),
     )
 
@@ -255,15 +255,15 @@ async def event_date_received(message: Message, state: FSMContext) -> None:
     try:
         event_date = parse_jalali_date(message.text or "")
     except ValueError as exc:
-        await message.answer(f"⚠️ {escape(str(exc))}\nتاریخ را دوباره وارد کنید.")
+        await message.answer(f"⚠️ {escape(str(exc))}\nتاریخ رو دوباره وارد کن.")
         return
     if event_date <= datetime.now(ZoneInfo("Asia/Tehran")).date():
-        await message.answer("تاریخ رویداد باید بعد از امروز باشد؛ یادآوری‌ها فقط روزهای آینده را نشان می‌دهند.")
+        await message.answer("تاریخ رویداد باید بعد از امروز باشه؛ یادآوری‌ها فقط برای روزهای آینده ارسال می‌شن.")
         return
     await state.update_data(event_date=event_date.isoformat())
     await state.set_state(ReminderEventForm.details)
     await message.answer(
-        "توضیحات رویداد را بفرستید. برای بدون توضیحات، یک خط تیره «-» بفرستید.",
+        "توضیحات رویداد رو بفرست. اگه توضیحی نداره، فقط یک خط تیره «-» بفرست.",
         reply_markup=cancel_kb(),
     )
 
@@ -274,13 +274,13 @@ async def event_details_received(message: Message, state: FSMContext, session: A
     owner = await _owner(session, message.from_user)
     if owner is None:
         await state.clear()
-        await message.answer("دسترسی مالک سامانه لازم است.")
+        await message.answer("این بخش فقط برای مالک سامانه فعاله.")
         return
     details = (message.text or "").strip()
     if details == "-":
         details = ""
     if len(details) > 1500:
-        await message.answer("توضیحات بیش از ۱۵۰۰ نویسه است؛ کوتاه‌تر بفرستید.")
+        await message.answer("توضیحات بیشتر از ۱۵۰۰ کاراکتره. کوتاه‌ترش کن.")
         return
     class_id = int(data["class_id"])
     event_date = datetime.fromisoformat(data["event_date"]).date()
@@ -296,7 +296,7 @@ async def event_details_received(message: Message, state: FSMContext, session: A
         event.is_active = True
         event.details = details
         event.updated_by = owner.id
-        action = "ویرایش شد"
+        action = "به‌روزرسانی شد"
     else:
         session.add(ClassReminderEvent(
             class_id=class_id,
@@ -315,7 +315,7 @@ async def event_details_received(message: Message, state: FSMContext, session: A
     await state.clear()
     await message.answer(
         f"✅ رویداد «{escape(data['title'])}» {action}.\n"
-        "تاریخ و توضیحات در پایگاه داده ذخیره شدند.",
+        "تاریخ و توضیحات ذخیره شدن.",
         reply_markup=main_menu(is_owner=True),
     )
 
@@ -328,13 +328,13 @@ async def delete_event_preview(callback: CallbackQuery, session: AsyncSession) -
     event_id = int((callback.data or "").split(":")[-1])
     event = await session.get(ClassReminderEvent, event_id)
     if event is None or event.class_id != class_id:
-        await callback.answer("رویداد پیدا نشد.", show_alert=True)
+        await callback.answer("این رویداد پیدا نشد یا دیگه در دسترس نیست.", show_alert=True)
         return
     await callback.answer()
     await callback.message.edit_text(
-        f"⚠️ رویداد «{escape(event.title)}» با تاریخ {format_jalali_date(event.event_date)} غیرفعال شود؟",
+        f"⚠️ رویداد «{escape(event.title)}» با تاریخ {format_jalali_date(event.event_date)} غیرفعال بشه؟",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="تأیید حذف", callback_data=f"owner_reminders:delete_confirm:{event_id}", style="danger")],
+            [InlineKeyboardButton(text="✅ تأیید غیرفعال‌سازی", callback_data=f"owner_reminders:delete_confirm:{event_id}", style="danger")],
             [InlineKeyboardButton(text="انصراف", callback_data=f"owner_reminders:events:0")],
         ]),
     )
@@ -348,14 +348,14 @@ async def delete_event_confirm(callback: CallbackQuery, session: AsyncSession) -
     event_id = int((callback.data or "").split(":")[-1])
     event = await session.get(ClassReminderEvent, event_id)
     if event is None or event.class_id != class_id:
-        await callback.answer("رویداد پیدا نشد.", show_alert=True)
+        await callback.answer("این رویداد پیدا نشد یا دیگه در دسترس نیست.", show_alert=True)
         return
     event.is_active = False
     event.updated_by = owner.id
     settings = await get_or_create_settings(session, class_id, actor_id=owner.id)
     settings.updated_by = owner.id
     await callback.answer("رویداد غیرفعال شد.")
-    await _edit_or_answer(callback.message, "✅ رویداد غیرفعال شد؛ در یادآوری‌های آینده نمایش داده نمی‌شود.", _back_markup("owner_reminders:events:0"))
+    await _edit_or_answer(callback.message, "✅ رویداد غیرفعال شد و دیگه در یادآوری‌های بعدی نمایش داده نمی‌شه.", _back_markup("owner_reminders:events:0"))
 
 
 @router.callback_query(F.data == "owner_reminders:preview")
@@ -373,14 +373,14 @@ async def preview_reminder(callback: CallbackQuery, session: AsyncSession) -> No
     group_target = any(target["target_type"] == "group" for target in targets)
     private_count = sum(1 for target in targets if target["target_type"] == "private")
     if body and len(body) > 4096:
-        await callback.answer("متن یادآوری از محدودیت تلگرام بیشتر است؛ رویدادها یا قالب را کوتاه کنید.", show_alert=True)
+        await callback.answer("متن یادآوری از محدودیت تلگرام طولانی‌تره. رویدادها یا قالب رو کوتاه‌تر کن.", show_alert=True)
         return
     if not body:
-        body = "برای روزهای آینده رویداد فعالی ثبت نشده است."
+        body = "برای روزهای آینده رویداد فعالی ثبت نشده."
     text = (
-        "👁 <b>پیش‌نمایش متن یادآوری</b>\n\n"
+        "👁 <b>پیش‌نمایش یادآوری</b>\n\n"
         f"{body}\n\n"
-        f"مقصد گروه: {'متصل' if group_target else 'متصل نیست'}\n"
+        f"گروه کلاس: {'وصل' if group_target else 'وصل نیست'}\n"
         f"اعضای خصوصی واجد شرایط: {private_count}"
     )
     await callback.answer()
@@ -407,13 +407,13 @@ async def reminder_settings(
         f"فاصلهٔ ارسال: {settings.interval_hours} ساعت\n"
         f"گروه کلاس: {'فعال' if settings.send_to_group else 'غیرفعال'}\n"
         f"پیام خصوصی: {'فعال' if settings.send_to_private else 'غیرفعال'}\n\n"
-        "قالب متن نیز از همین پنل ویرایش می‌شود.\n"
-        "تغییر تنظیمات در پایگاه داده ذخیره می‌شود و دیپلوی زمان‌بندی را از نو آغاز نمی‌کند."
+        "قالب پیام رو هم از همین پنل می‌تونی تغییر بدی.\n"
+        "تنظیمات ذخیره می‌شن و با راه‌اندازی دوباره ربات، زمان‌بندی از اول شروع نمی‌شه."
     )
     markup = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⏸ توقف ارسال خودکار" if settings.enabled else "▶️ فعال‌سازی ارسال خودکار", callback_data="owner_reminders:toggle:enabled")],
-        [InlineKeyboardButton(text="تغییر فاصلهٔ ارسال", callback_data="owner_reminders:interval")],
-        [InlineKeyboardButton(text="✍️ ویرایش قالب متن یادآوری", callback_data="owner_reminders:template")],
+        [InlineKeyboardButton(text="تغییر فاصله ارسال", callback_data="owner_reminders:interval")],
+        [InlineKeyboardButton(text="✍️ ویرایش متن یادآوری", callback_data="owner_reminders:template")],
         [InlineKeyboardButton(text=f"{'✅' if settings.send_to_group else '⬜'} گروه کلاس", callback_data="owner_reminders:toggle:group")],
         [InlineKeyboardButton(text=f"{'✅' if settings.send_to_private else '⬜'} کاربران خصوصی", callback_data="owner_reminders:toggle:private")],
         [InlineKeyboardButton(text="‹ بازگشت", callback_data="owner_reminders:home", style="danger")],
@@ -434,11 +434,11 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
         if not settings.enabled:
             body = await current_reminder_body(session, class_id)
             if not body:
-                await callback.answer("ابتدا حداقل یک رویداد آینده در برنامه ثبت کنید.", show_alert=True)
+                await callback.answer("اول حداقل یک رویداد برای آینده ثبت کن.", show_alert=True)
                 await reminder_settings(callback, session, answer=False)
                 return
             if len(body) > 4096:
-                await callback.answer("متن یادآوری بیش از محدودیت تلگرام است؛ ابتدا رویدادها یا قالب را کوتاه کنید.", show_alert=True)
+                await callback.answer("متن یادآوری از محدودیت تلگرام طولانی‌تره. رویدادها یا قالب رو کوتاه‌تر کن.", show_alert=True)
                 await reminder_settings(callback, session, answer=False)
                 return
             context = await find_class104(session)
@@ -453,7 +453,7 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
                 else []
             )
             if not targets:
-                await callback.answer("هیچ مقصد قابل‌ارسالی ندارید؛ ابتدا گروه کلاس یا کاربران خصوصی فعال را آماده کنید.", show_alert=True)
+                await callback.answer("مقصدی برای ارسال آماده نیست. اتصال گروه یا کاربران خصوصی رو بررسی کن.", show_alert=True)
                 await reminder_settings(callback, session, answer=False)
                 return
             settings.enabled = True
@@ -469,9 +469,9 @@ async def toggle_reminder_setting(callback: CallbackQuery, session: AsyncSession
     if not settings.send_to_group and not settings.send_to_private:
         settings.enabled = False
         settings.next_send_at = None
-        await callback.answer("حداقل یک مقصد باید فعال باشد؛ ارسال خودکار متوقف شد.", show_alert=True)
+        await callback.answer("حداقل یک مقصد باید فعال باشه؛ ارسال خودکار متوقف شد.", show_alert=True)
     else:
-        await callback.answer("تنظیمات ذخیره شد.")
+        await callback.answer("تنظیمات ذخیره شد. ✅")
     await reminder_settings(callback, session, answer=False)
 
 
@@ -488,11 +488,11 @@ async def reminder_template_start(callback: CallbackQuery, session: AsyncSession
     await state.set_state(ReminderTemplateForm.template)
     await callback.answer()
     await callback.message.answer(
-        "✍️ <b>ویرایش قالب کامل یادآوری</b>\n\n"
-        "قالب فعلی در ادامه آمده است. متن جدید را به‌صورت یک پیام ارسال کنید.\n"
-        "متغیر <code>{events}</code> الزامی است؛ <code>{class_name}</code> و "
-        "<code>{current_date}</code> اختیاری هستند.\n"
-        "متن ساده ذخیره می‌شود؛ رویدادها در محل متغیر درج می‌شوند.\n\n"
+        "✍️ <b>ویرایش متن یادآوری</b>\n\n"
+        "متن فعلی پایین‌تر نمایش داده شده. متن جدید رو در یک پیام بفرست.\n"
+        "متغیر <code>{events}</code> الزامیه؛ <code>{class_name}</code> و "
+        "<code>{current_date}</code> اختیاری هستن.\n"
+        "رویدادها در محل متغیر <code>{events}</code> قرار می‌گیرن.\n\n"
         f"<pre>{escape(settings.message_template)}</pre>",
         reply_markup=cancel_kb(),
     )
@@ -503,14 +503,14 @@ async def reminder_template_received(message: Message, state: FSMContext, sessio
     owner = await _owner(session, message.from_user)
     if owner is None:
         await state.clear()
-        await message.answer("دسترسی مالک سامانه لازم است.")
+        await message.answer("این بخش فقط برای مالک سامانه فعاله.")
         return
     template = (message.text or "").strip()
     if "{events}" not in template:
-        await message.answer("قالب باید حتماً شامل متغیر {events} باشد؛ آن را اضافه و دوباره ارسال کنید.")
+        await message.answer("قالب باید متغیر {events} رو داشته باشه. اضافه‌اش کن و دوباره بفرست.")
         return
     if len(template) > 3000:
-        await message.answer("قالب نباید بیشتر از ۳۰۰۰ نویسه باشد.")
+        await message.answer("قالب نباید بیشتر از ۳۰۰۰ کاراکتر باشه.")
         return
     data = await state.get_data()
     settings = await get_or_create_settings(session, int(data["class_id"]), actor_id=owner.id)
@@ -519,7 +519,7 @@ async def reminder_template_received(message: Message, state: FSMContext, sessio
     await session.flush()
     await state.clear()
     await message.answer(
-        "✅ قالب متن یادآوری ذخیره شد. از این پس پیش‌نمایش و ارسال‌ها از همین قالب استفاده می‌کنند.",
+        "✅ متن یادآوری ذخیره شد. از این به بعد پیش‌نمایش و ارسال‌ها از همین متن استفاده می‌کنن.",
         reply_markup=main_menu(is_owner=True),
     )
 
@@ -533,7 +533,7 @@ async def reminder_interval_start(callback: CallbackQuery, session: AsyncSession
     await state.update_data(class_id=class_id)
     await state.set_state(ReminderIntervalForm.hours)
     await callback.answer()
-    await callback.message.answer("فاصلهٔ ارسال را به ساعت وارد کنید (عدد صحیح بین ۱ تا ۱۶۸):", reply_markup=cancel_kb())
+    await callback.message.answer("فاصله ارسال رو به ساعت وارد کن؛ عددی بین ۱ تا ۱۶۸.", reply_markup=cancel_kb())
 
 
 @router.message(ReminderIntervalForm.hours, F.text, ~F.text.in_({"❌ انصراف"}), ~CommandStart())
@@ -542,16 +542,16 @@ async def reminder_interval_received(message: Message, state: FSMContext, sessio
         raw_hours = (message.text or "").strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
         hours = int(raw_hours)
     except ValueError:
-        await message.answer("فقط عدد صحیح بین ۱ تا ۱۶۸ را وارد کنید.")
+        await message.answer("فقط عدد صحیح بین ۱ تا ۱۶۸ وارد کن.")
         return
     if not 1 <= hours <= 168:
-        await message.answer("فاصله باید بین ۱ تا ۱۶۸ ساعت باشد.")
+        await message.answer("فاصله باید بین ۱ تا ۱۶۸ ساعت باشه.")
         return
     data = await state.get_data()
     owner = await _owner(session, message.from_user)
     if owner is None:
         await state.clear()
-        await message.answer("دسترسی مالک سامانه لازم است.")
+        await message.answer("این بخش فقط برای مالک سامانه فعاله.")
         return
     settings = await get_or_create_settings(session, int(data["class_id"]), actor_id=owner.id)
     settings.interval_hours = hours
@@ -561,7 +561,7 @@ async def reminder_interval_received(message: Message, state: FSMContext, sessio
         if settings.enabled else None
     )
     await state.clear()
-    await message.answer(f"✅ فاصلهٔ ارسال خودکار روی {hours} ساعت تنظیم شد.", reply_markup=main_menu(is_owner=True))
+    await message.answer(f"✅ فاصله ارسال خودکار روی {hours} ساعت تنظیم شد.", reply_markup=main_menu(is_owner=True))
 
 
 @router.callback_query(F.data == "owner_reminders:send")
@@ -571,20 +571,20 @@ async def choose_manual_send(callback: CallbackQuery, session: AsyncSession, sta
         return
     body = await current_reminder_body(session, class_id)
     if not body:
-        await callback.answer("رویداد آینده‌ای برای ارسال ثبت نشده است.", show_alert=True)
+        await callback.answer("رویداد آینده‌ای برای ارسال ثبت نشده.", show_alert=True)
         return
     if len(body) > 4096:
-        await callback.answer("متن یادآوری بیش از محدودیت تلگرام است؛ رویدادها یا قالب را کوتاه کنید.", show_alert=True)
+        await callback.answer("متن یادآوری از محدودیت تلگرام طولانی‌تره؛ رویدادها یا قالب رو کوتاه‌تر کن.", show_alert=True)
         return
     await state.clear()
     await callback.answer()
     await _edit_or_answer(
         callback.message,
-        "📤 <b>ارسال فوری یادآوری</b>\n\nمقصد را انتخاب کنید:",
+        "📤 <b>ارسال فوری یادآوری</b>\n\nمشخص کن پیام به کجا ارسال بشه:",
         InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="گروه و کاربران خصوصی", callback_data="owner_reminders:sendto:both")],
+            [InlineKeyboardButton(text="گروه و گفت‌وگوهای خصوصی", callback_data="owner_reminders:sendto:both")],
             [InlineKeyboardButton(text="فقط گروه کلاس", callback_data="owner_reminders:sendto:group")],
-            [InlineKeyboardButton(text="فقط کاربران خصوصی", callback_data="owner_reminders:sendto:private")],
+            [InlineKeyboardButton(text="فقط گفت‌وگوهای خصوصی", callback_data="owner_reminders:sendto:private")],
             [InlineKeyboardButton(text="‹ بازگشت", callback_data="owner_reminders:home", style="danger")],
         ]),
     )
@@ -598,14 +598,14 @@ async def manual_send_preview(callback: CallbackQuery, session: AsyncSession, st
     dest = (callback.data or "").split(":")[-1]
     context = await find_class104(session)
     if context is None:
-        await callback.answer("کلاس فعال پیدا نشد.", show_alert=True)
+        await callback.answer("کلاس فعالی پیدا نشد.", show_alert=True)
         return
     body = await current_reminder_body(session, class_id)
     if not body:
         await callback.answer("رویداد آینده‌ای برای ارسال وجود ندارد.", show_alert=True)
         return
     if len(body) > 4096:
-        await callback.answer("متن یادآوری بیش از محدودیت تلگرام است؛ قالب یا رویدادها را کوتاه کنید.", show_alert=True)
+        await callback.answer("متن یادآوری از محدودیت تلگرام طولانی‌تره. قالب یا رویدادها رو کوتاه‌تر کن.", show_alert=True)
         return
     targets = await eligible_targets(
         session,
@@ -614,7 +614,7 @@ async def manual_send_preview(callback: CallbackQuery, session: AsyncSession, st
         to_private=dest in {"both", "private"},
     )
     if not targets:
-        await callback.answer("برای این مقصد هیچ مخاطب واجد شرایطی وجود ندارد.", show_alert=True)
+        await callback.answer("برای این مقصد مخاطب فعالی پیدا نشد.", show_alert=True)
         return
     await state.clear()
     await state.update_data(class_id=class_id, destination=dest, campaign_id=uuid4().hex)
@@ -622,11 +622,11 @@ async def manual_send_preview(callback: CallbackQuery, session: AsyncSession, st
     await callback.answer()
     await _edit_or_answer(
         callback.message,
-        "🔍 <b>پیش‌نمایش ارسال دستی</b>\n\n"
+        "🔍 <b>پیش‌نمایش ارسال فوری</b>\n\n"
         f"{body}\n\n"
         f"مخاطبان واجد شرایط: <b>{len(targets)}</b>\n"
-        "این ارسال مستقل از زمان‌بندی خودکار است و ساعت چرخهٔ خودکار را تغییر نمی‌دهد.\n\n"
-        "برای ادامه، تأیید نهایی را بزنید.",
+        "این ارسال جدا از زمان‌بندی خودکاره و زمان ارسال بعدی رو تغییر نمی‌ده.\n\n"
+        "برای ادامه، ارسال رو تأیید کن.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="✅ تأیید و ارسال", callback_data="owner_reminders:send_confirm", style="success")],
             [InlineKeyboardButton(text="❌ لغو", callback_data="owner_reminders:home", style="danger")],
@@ -648,13 +648,13 @@ async def manual_send_confirm(callback: CallbackQuery, session: AsyncSession, st
         or len(data["campaign_id"]) != 32
     ):
         await state.clear()
-        await callback.answer("پیش‌نمایش منقضی شده است؛ دوباره شروع کنید.", show_alert=True)
+        await callback.answer("این پیش‌نمایش منقضی شده. دوباره شروع کن.", show_alert=True)
         return
     context = await find_class104(session)
     body = await current_reminder_body(session, class_id)
     if context is None or not body or len(body) > 4096:
         await state.clear()
-        await callback.answer("محتوای برنامه یا کلاس معتبر نیست.", show_alert=True)
+        await callback.answer("اطلاعات برنامه یا کلاس معتبر نیست.", show_alert=True)
         return
     dest = data["destination"]
     targets = await eligible_targets(
@@ -664,7 +664,7 @@ async def manual_send_confirm(callback: CallbackQuery, session: AsyncSession, st
         to_private=dest in {"both", "private"},
     )
     if not targets:
-        await callback.answer("در حال حاضر مقصد قابل‌ارسالی وجود ندارد.", show_alert=True)
+        await callback.answer("در حال حاضر مقصدی برای ارسال وجود نداره.", show_alert=True)
         return
     campaign_id, queued = await queue_reminder_campaign(
         session,
@@ -677,13 +677,13 @@ async def manual_send_confirm(callback: CallbackQuery, session: AsyncSession, st
         campaign_id=str(data["campaign_id"]),
     )
     await state.clear()
-    await callback.answer("ارسال در صف ثبت شد.")
+    await callback.answer("درخواست ارسال در صف قرار گرفت.")
     await _edit_or_answer(
         callback.message,
-        "✅ <b>درخواست ارسال دستی ثبت شد</b>\n\n"
+        "✅ <b>درخواست ارسال فوری ثبت شد</b>\n\n"
         f"شناسهٔ کمپین: <code>{campaign_id}</code>\n"
-        f"پیام‌های ثبت‌شده در صف: <b>{queued}</b>\n"
-        "نتیجهٔ تحویل پس از پردازش Worker در تاریخچه قابل مشاهده است.",
+        f"پیام‌های در صف: <b>{queued}</b>\n"
+        "بعد از پردازش صف، نتیجه ارسال رو در تاریخچه می‌بینی.",
         _back_markup(),
     )
 
@@ -703,7 +703,7 @@ async def reminder_history(callback: CallbackQuery, session: AsyncSession) -> No
     )).all())
     has_next = len(campaigns) > PAGE_SIZE
     campaigns = campaigns[:PAGE_SIZE]
-    lines = ["📊 <b>تاریخچهٔ ارسال یادآوری‌ها</b>", ""]
+    lines = ["📊 <b>تاریخچه ارسال یادآوری‌ها</b>", ""]
     buttons = []
     for item in campaigns:
         prefix = f"class-reminder:{item.id}:%"
@@ -727,7 +727,7 @@ async def reminder_history(callback: CallbackQuery, session: AsyncSession) -> No
             f"  صف: {item.queued_count}/{item.recipient_count} | موفق: {sent} | در انتظار: {pending} | ناموفق: {failed} | لغوشده: {cancelled}"
         )
     if not campaigns:
-        lines.append("هنوز کمپینی ثبت نشده است.")
+        lines.append("هنوز ارسالی ثبت نشده.")
     nav = []
     if page > 0:
         nav.append(InlineKeyboardButton(text="‹ قبلی", callback_data=f"owner_reminders:history:{page - 1}"))

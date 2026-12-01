@@ -1,4 +1,4 @@
-"""Regression tests for authorization, voting and reminder integrity."""
+"""Regression tests for authorization, group linking and reminder integrity."""
 
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -8,22 +8,16 @@ from sqlalchemy import select
 
 from classmate.core.enums import EntityType, OutboxStatus, RecordStatus, ReminderStatus, Role
 from classmate.db.models import (
-    Attendance,
     ClassGroup,
     ClassMembership,
     ClassMemberInviteCode,
-    Grade,
     Homework,
-    Poll,
-    PollOption,
-    PollResponse,
     ReminderJob,
     School,
     TelegramOutbox,
     User,
 )
 from classmate.services.phase1 import archive_record
-from classmate.services.phase2 import answer_poll, save_submission
 from classmate.services.permissions import (
     activate_student_membership,
     connect_group_by_code,
@@ -86,73 +80,6 @@ async def test_inactive_user_cannot_be_resolved(world):
             username=user.username,
             full_name=user.full_name,
             private_chat_started=True,
-        )
-
-
-@pytest.mark.asyncio
-async def test_poll_rejects_foreign_option_and_non_member(world):
-    session = world["session"]
-    first = Poll(
-        class_id=world["class"].id,
-        question="نظرسنجی اول",
-        created_by=world["manager"].id,
-    )
-    second = Poll(
-        class_id=world["class"].id,
-        question="نظرسنجی دوم",
-        created_by=world["manager"].id,
-    )
-    session.add_all([first, second])
-    await session.flush()
-
-    first_option = PollOption(poll_id=first.id, label="الف", position=0)
-    foreign_option = PollOption(poll_id=second.id, label="ب", position=0)
-    outsider = User(telegram_id=1004, full_name="کاربر خارج از کلاس")
-    session.add_all([first_option, foreign_option, outsider])
-    await session.flush()
-
-    assert not await answer_poll(
-        session, first.id, world["student"].id, foreign_option.id
-    )
-    assert await answer_poll(session, first.id, world["student"].id, first_option.id)
-    assert not await answer_poll(session, first.id, outsider.id, first_option.id)
-
-    responses = list(
-        (
-            await session.scalars(
-                select(PollResponse).where(PollResponse.poll_id == first.id)
-            )
-        ).all()
-    )
-    assert len(responses) == 1
-    assert responses[0].option_id == first_option.id
-
-
-@pytest.mark.asyncio
-async def test_submission_requires_active_class_membership(world):
-    session = world["session"]
-    homework = Homework(
-        class_id=world["class"].id,
-        subject_id=world["subject"].id,
-        title="تکلیف",
-        description="توضیح",
-        due_on=date.today() + timedelta(days=2),
-        status=RecordStatus.APPROVED,
-        created_by=world["manager"].id,
-    )
-    session.add(homework)
-    await session.flush()
-
-    outsider = User(telegram_id=2005, full_name="کاربر خارج از کلاس")
-    session.add(outsider)
-    await session.flush()
-
-    with pytest.raises(PermissionError, match="عضو فعال"):
-        await save_submission(
-            session,
-            homework.id,
-            outsider.id,
-            text="پاسخ کاربر خارج از کلاس",
         )
 
 
@@ -671,106 +598,6 @@ async def test_student_enrollment_rejects_inactive_user(world):
         await activate_student_membership(
             world["session"], world["class"].id, world["student"].id
         )
-
-
-
-@pytest.mark.asyncio
-async def test_personal_records_hide_data_after_membership_revocation(world):
-    from classmate.services.phase2 import student_attendance, student_grades
-
-    session = world["session"]
-    student = world["student"]
-    class_group = world["class"]
-    session.add(
-        Grade(
-            class_id=class_group.id,
-            student_id=student.id,
-            subject_id=world["subject"].id,
-            source_type="manual",
-            score=18,
-            max_score=20,
-            graded_by=world["manager"].id,
-        )
-    )
-    session.add(
-        Attendance(
-            class_id=class_group.id,
-            student_id=student.id,
-            attendance_date=date.today(),
-            status="present",
-            marked_by=world["manager"].id,
-        )
-    )
-    await session.flush()
-
-    membership = await session.scalar(
-        select(ClassMembership).where(
-            ClassMembership.class_id == class_group.id,
-            ClassMembership.user_id == student.id,
-        )
-    )
-    membership.is_active = False
-    await session.flush()
-
-    assert await student_grades(session, student.id, [class_group.id]) == []
-    assert await student_attendance(session, student.id, [class_group.id]) == []
-
-
-@pytest.mark.asyncio
-async def test_personal_records_hide_data_when_school_is_inactive(world):
-    from classmate.services.phase2 import student_attendance, student_grades
-
-    session = world["session"]
-    student = world["student"]
-    class_group = world["class"]
-    session.add(
-        Grade(
-            class_id=class_group.id,
-            student_id=student.id,
-            subject_id=world["subject"].id,
-            source_type="manual",
-            score=19,
-            max_score=20,
-            graded_by=world["manager"].id,
-        )
-    )
-    session.add(
-        Attendance(
-            class_id=class_group.id,
-            student_id=student.id,
-            attendance_date=date.today(),
-            status="present",
-            marked_by=world["manager"].id,
-        )
-    )
-    world["school"].is_active = False
-    await session.flush()
-
-    assert await student_grades(session, student.id, [class_group.id]) == []
-    assert await student_attendance(session, student.id, [class_group.id]) == []
-
-
-@pytest.mark.parametrize(
-    ("score", "max_score", "valid"),
-    [
-        (18.0, 20.0, True),
-        (float("nan"), 20.0, False),
-        (float("inf"), 20.0, False),
-        (18.0, float("inf"), False),
-        (-1.0, 20.0, False),
-        (21.0, 20.0, False),
-    ],
-)
-def test_grade_values_reject_non_finite_and_out_of_range_numbers(
-    score, max_score, valid
-):
-    from classmate.services.phase2 import validate_grade_values
-
-    if valid:
-        validate_grade_values(score, max_score)
-    else:
-        with pytest.raises(ValueError):
-            validate_grade_values(score, max_score)
 
 
 

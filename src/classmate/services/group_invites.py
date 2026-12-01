@@ -16,10 +16,9 @@ from classmate.services.permissions import hash_code, make_code
 INVITE_REMINDER_INTERVAL = timedelta(hours=48)
 INVITE_BUTTON_TEXT = "🎓 عضویت در کلاس"
 INVITE_MESSAGE_TEXT = (
-    "🎓 <b>عضویت در کلاس در ClassMate</b>\n\n"
-    "اگر هنوز عضو این کلاس نشده‌اید، از دکمهٔ زیر وارد ربات شوید "
-    "و عضویت خود را ثبت کنید.\n"
-    "اگر از قبل عضو هستید، نیازی به انجام دوبارهٔ این کار نیست."
+    "🎓 <b>ورود به کلاس در ClassMate</b>\n\n"
+    "برای عضویت در این کلاس، دکمه زیر رو بزن و وارد ربات شو.\n"
+    "اگه از قبل عضو کلاسی، نیازی نیست دوباره ثبت‌نام کنی."
 )
 
 

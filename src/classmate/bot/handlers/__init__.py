@@ -1,5 +1,5 @@
 from aiogram import Router
-from classmate.bot.handlers import broadcast, errors, groups, onboarding, owner_reminders, phase1, phase2, start, ui
+from classmate.bot.handlers import broadcast, errors, groups, onboarding, owner_reminders, phase1, start, ui
 
 
 def setup_routers() -> Router:
@@ -10,9 +10,6 @@ def setup_routers() -> Router:
         groups.router,
         onboarding.router,
         phase1.router,
-        # Kept registered for backward-compatible callback/data handling; no
-        # phase-two controls are exposed by the new student menu.
-        phase2.router,
         ui.router,
         start.router,
         errors.router,

@@ -49,10 +49,10 @@ async def on_update_error(event: ErrorEvent, state: FSMContext | None = None) ->
             logger.warning("Could not clear FSM state after terminal error", exc_info=True)
 
     if isinstance(exception, (ValueError, TypeError, IndexError)):
-        text = "ورودی قابل پردازش نیست. لطفاً دوباره از منوی ربات شروع کنید."
+        text = "این ورودی قابل پردازش نیست. از منوی ربات دوباره شروع کن."
     elif isinstance(exception, PermissionError):
-        text = "شما به این بخش دسترسی ندارید."
+        text = "دسترسی این بخش برای حساب تو فعّال نیست."
     else:
-        text = "خطای موقت رخ داد. اطلاعات فرم شما حفظ شده است؛ لطفاً دوباره تلاش کنید."
+        text = "یه خطای موقت پیش اومد. اطلاعات فرم از بین نرفته؛ دوباره تلاش کن."
     await _notify_user(update, text)
     return True

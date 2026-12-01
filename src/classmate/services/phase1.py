@@ -1,4 +1,4 @@
-"""Phase-one application services: dashboard, calendar, search and announcements."""
+"""Application services for the learner dashboard, calendar and announcements."""
 
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from classmate.core.enums import EntityType, OutboxStatus, RecordStatus, ReminderStatus
 from classmate.db.models import (
     AcademicYear,
-    Attendance,
     Announcement,
     ClassGroup,
     DailyReport,
@@ -204,68 +203,6 @@ async def calendar_rows(
     return timetable, exams, homeworks
 
 
-async def search_records(session: AsyncSession, class_ids: list[int], query: str):
-    term = f"%{query.strip()}%"
-    if not class_ids or not query.strip():
-        return []
-    homework = list(
-        (
-            await session.execute(
-                select(Homework, Subject, ClassGroup)
-                .join(Subject, Homework.subject_id == Subject.id)
-                .join(ClassGroup, Homework.class_id == ClassGroup.id)
-                .where(
-                    Homework.class_id.in_(class_ids),
-                    Homework.status == RecordStatus.APPROVED,
-                    or_(
-                        Homework.title.ilike(term),
-                        Homework.description.ilike(term),
-                        Subject.name.ilike(term),
-                    ),
-                )
-                .order_by(Homework.created_at.desc())
-                .limit(20)
-            )
-        ).all()
-    )
-    exams = list(
-        (
-            await session.execute(
-                select(Exam, Subject, ClassGroup)
-                .join(Subject, Exam.subject_id == Subject.id)
-                .join(ClassGroup, Exam.class_id == ClassGroup.id)
-                .where(
-                    Exam.class_id.in_(class_ids),
-                    Exam.status == RecordStatus.APPROVED,
-                    or_(Exam.title.ilike(term), Exam.scope.ilike(term), Subject.name.ilike(term)),
-                )
-                .order_by(Exam.scheduled_at.desc())
-                .limit(20)
-            )
-        ).all()
-    )
-    reports = list(
-        (
-            await session.execute(
-                select(DailyReport, ClassGroup)
-                .join(ClassGroup, DailyReport.class_id == ClassGroup.id)
-                .where(
-                    DailyReport.class_id.in_(class_ids),
-                    DailyReport.status == RecordStatus.APPROVED,
-                    or_(DailyReport.title.ilike(term), DailyReport.body.ilike(term)),
-                )
-                .order_by(DailyReport.created_at.desc())
-                .limit(20)
-            )
-        ).all()
-    )
-    return (
-        [("homework", row) for row in homework]
-        + [("exam", row) for row in exams]
-        + [("report", row) for row in reports]
-    )
-
-
 async def get_preferences(session: AsyncSession, user_id: int, class_id: int) -> NotificationPreference:
     pref = await session.scalar(select(NotificationPreference).where(
         NotificationPreference.user_id == user_id, NotificationPreference.class_id == class_id))
@@ -308,7 +245,7 @@ async def archive_record(
     if record.status == RecordStatus.CANCELLED:
         return False, "این رکورد قبلاً بایگانی شده است."
     if not await can_approve(session, actor, record.class_id):
-        return False, "اجازه بایگانی این رکورد را ندارید."
+        return False, "دسترسی بایگانی این مورد برای حساب تو فعّال نیست."
 
     record.status = RecordStatus.CANCELLED
     if hasattr(record, "cancelled_at"):

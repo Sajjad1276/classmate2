@@ -24,7 +24,7 @@ from classmate.db.models import (
 )
 
 logger = logging.getLogger(__name__)
-ANNOUNCEMENT_TITLE = "◈ برنامهٔ پیش‌رو و یادآوری‌ها — کلاس دهم ۱۰۴"
+ANNOUNCEMENT_TITLE = "📅 برنامه و یادآوری‌های پیش‌رو — کلاس دهم ۱۰۴"
 REMINDER_INTERVAL = timedelta(hours=8)
 INTERVAL_SECONDS = int(REMINDER_INTERVAL.total_seconds())
 
@@ -81,7 +81,7 @@ def _events() -> list[tuple[date, str, list[str]]]:
             "سه‌شنبه | ۱۰ آذر ۱۴۰۵",
             [
                 *tuesday,
-                "• برای این روز تکلیف یا امتحان تازه‌ای اعلام نشده است.",
+                "• فعلاً برای این روز تکلیف یا امتحان تازه‌ای ثبت نشده.",
             ],
         ),
         (
@@ -108,7 +108,7 @@ def build_class104_plan_body(from_date: date | None = None) -> str:
     """Show only dates after the current local day; empty days are omitted."""
     if from_date is None:
         from_date = datetime.now(ZoneInfo("Asia/Tehran")).date()
-    lines = ["◈ برنامهٔ پیش‌رو — کلاس دهم ۱۰۴"]
+    lines = ["📅 برنامه پیش‌رو — کلاس دهم ۱۰۴"]
     included = 0
     for event_date, heading, items in _events():
         # Do not keep today's plan in a reminder once that date has arrived.
@@ -118,7 +118,7 @@ def build_class104_plan_body(from_date: date | None = None) -> str:
         included += 1
     if not included:
         return ""
-    lines.extend(["", "ᯓ ClassMate | کلاس ۱۰۴"])
+    lines.extend(["", "ClassMate | کلاس ۱۰۴"])
     return "\n".join(lines)
 
 
@@ -417,7 +417,7 @@ async def seed_class104_plan(session: AsyncSession) -> dict[str, int] | None:
         )
     ).all()
     message_body = build_class104_plan_body(today)
-    message = f"⌯ یادآوری برنامهٔ کلاس ۱۰۴\n\n{message_body}"
+    message = f"📅 یادآوری برنامه کلاس ۱۰۴\n\n{message_body}"
 
     # If this slot is already in flight, finish it; do not create another one.
     if current_jobs:
@@ -466,7 +466,7 @@ async def seed_class104_plan(session: AsyncSession) -> dict[str, int] | None:
             "group_targets": group_targets,
             "private_targets": private_targets,
         }
-    message = f"⌯ یادآوری برنامهٔ کلاس ۱۰۴\n\n{message_body}"
+    message = f"📅 یادآوری برنامه کلاس ۱۰۴\n\n{message_body}"
 
     values: list[dict[str, object]] = []
     for target_type, target_id, _recipient_id in targets:

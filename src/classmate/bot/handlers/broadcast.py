@@ -33,16 +33,16 @@ TEHRAN = ZoneInfo("Asia/Tehran")
 INSERT_BATCH_SIZE = 200
 
 PROMPT = (
-    "👈 لطفا متن برای ارسال همگانی رو ارسال کنید.\n\n"
-    "میتوانید از واژگان زیر جهت فرمت متن خود استفاده کنید:\n\n"
-    "<code>{current_date}</code> — نمایش تاریخ\n"
-    "<code>{user_name}</code> — نمایش نام کاربر\n"
-    "<code>{user_mention}</code> — نمایش لینک به پروفایل کاربر با نام کاربر\n"
-    "<code>{user_username}</code> — نمایش یوزرنیم کاربر\n"
-    "<code>{user_id}</code> — نمایش آیدی عددی کاربر\n\n"
-    "<code>{bot_name}</code> — نمایش نام ربات\n"
-    "<code>{bot_username}</code> — نمایش یوزرنیم ربات\n\n"
-    "برای لغو، دکمه «❌ انصراف» را بزنید."
+    "متن پیام همگانی رو بفرست.\n\n"
+    "برای شخصی‌سازی پیام، می‌تونی از متغیرهای زیر استفاده کنی:\n\n"
+    "<code>{current_date}</code> — تاریخ امروز\n"
+    "<code>{user_name}</code> — نام کاربر\n"
+    "<code>{user_mention}</code> — لینک پروفایل کاربر\n"
+    "<code>{user_username}</code> — نام کاربری تلگرام\n"
+    "<code>{user_id}</code> — شناسه تلگرام\n\n"
+    "<code>{bot_name}</code> — نام ربات\n"
+    "<code>{bot_username}</code> — نام کاربری ربات\n\n"
+    "برای لغو، «❌ انصراف» رو بزن."
 )
 
 
@@ -90,12 +90,12 @@ async def open_management_panel(
         return
     owner = await _owner_user(session, message.from_user)
     if owner is None:
-        await message.answer("این بخش فقط برای مالک سامانه فعال است.")
+        await message.answer("این بخش فقط برای مالک سامانه فعاله.")
         return
     await state.clear()
     await message.answer(
         "⚙️ <b>مدیریت سامانه</b>\n\n"
-        "برای ارسال پیام به اعضای واجد شرایط ربات، گزینه زیر را انتخاب کنید.",
+        "از این بخش می‌تونی برای کاربران فعال ربات پیام همگانی بفرستی.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(
                 text="📣 ارسال پیام همگانی",
@@ -113,11 +113,11 @@ async def start_broadcast(
     session: AsyncSession,
 ) -> None:
     if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("این بخش فقط در گفت‌وگوی خصوصی در دسترس است.", show_alert=True)
+        await callback.answer("این عملیات رو فقط از گفت‌وگوی خصوصی ربات انجام بده.", show_alert=True)
         return
     owner = await _owner_user(session, callback.from_user)
     if owner is None:
-        await callback.answer("دسترسی مالک سامانه لازم است.", show_alert=True)
+        await callback.answer("این بخش فقط برای مالک سامانه فعاله.", show_alert=True)
         return
 
     await state.clear()
@@ -135,7 +135,7 @@ async def cancel_broadcast_draft(
     await state.clear()
     owner = await _owner_user(session, message.from_user)
     await message.answer(
-        "ارسال پیام همگانی لغو شد.",
+        "ارسال پیام همگانی لغو شد. هر زمان خواستی می‌تونی دوباره شروع کنی.",
         reply_markup=main_menu(is_owner=owner is not None),
     )
 
@@ -152,12 +152,12 @@ async def receive_broadcast_content(
     owner = await _owner_user(session, message.from_user)
     if owner is None:
         await state.clear()
-        await message.answer("دسترسی مالک سامانه لازم است.")
+        await message.answer("این بخش فقط برای مالک سامانه فعاله.")
         return
 
     raw_text = (message.text or "").strip()
     if not raw_text:
-        await message.answer("متن پیام خالی است؛ متن موردنظر را ارسال کنید.")
+        await message.answer("متن پیام خالیه. متن موردنظرت رو بفرست.")
         return
 
     template = message.html_text or escape(message.text or "")
@@ -172,8 +172,8 @@ async def receive_broadcast_content(
     )
     if len(preview) > 4096:
         await message.answer(
-            "متن پس از جایگزینی متغیرها از محدودیت ۴۰۹۶ کاراکتر تلگرام بیشتر می‌شود. "
-            "لطفاً متن را کوتاه‌تر کنید."
+            "متن بعد از جایگزینی متغیرها از محدودیت تلگرام بیشتر می‌شه. "
+            "متن رو کوتاه‌تر کن."
         )
         return
 
@@ -186,7 +186,7 @@ async def receive_broadcast_content(
     if audience_count == 0:
         await state.clear()
         await message.answer(
-            "در حال حاضر هیچ کاربر فعالی که گفت‌وگوی خصوصی ربات را شروع کرده باشد وجود ندارد.",
+            "فعلاً کاربر فعالی که گفت‌وگوی خصوصی ربات رو شروع کرده باشه، برای دریافت پیام وجود نداره.",
             reply_markup=main_menu(is_owner=True),
         )
         return
@@ -199,12 +199,12 @@ async def receive_broadcast_content(
     )
     await state.set_state(BroadcastForm.confirm)
 
-    await message.answer("پیش‌نمایش برای حساب مالک:", reply_markup=ReplyKeyboardRemove())
+    await message.answer("پیش‌نمایش پیام برای تو:", reply_markup=ReplyKeyboardRemove())
     await message.answer(preview)
     await message.answer(
-        f"👥 تعداد مخاطبان واجد شرایط: <b>{audience_count}</b>\n"
-        "متغیرهای شخصی‌سازی‌شده برای هر مخاطب جداگانه جایگزین می‌شوند.\n\n"
-        "ارسال هنوز شروع نشده است. برای قرار دادن پیام‌ها در صف ارسال، تأیید کنید.",
+        f"👥 تعداد مخاطبان: <b>{audience_count}</b>\n"
+        "متغیرها برای هر مخاطب جداگانه جایگزین می‌شن.\n\n"
+        "هنوز پیامی ارسال نشده. برای ثبت و شروع ارسال، تأیید کن.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="✅ تأیید و ارسال همگانی",
@@ -222,7 +222,7 @@ async def receive_broadcast_content(
 
 @router.message(BroadcastForm.content)
 async def reject_non_text_broadcast_content(message: Message) -> None:
-    await message.answer("لطفاً متن پیام را به‌صورت پیام متنی ارسال کنید، نه فایل یا رسانه.")
+    await message.answer("پیام همگانی باید متن باشه؛ فایل یا رسانه نفرست.")
 
 
 @router.callback_query(F.data == "broadcast:cancel")
@@ -232,18 +232,18 @@ async def cancel_broadcast_confirmation(
     session: AsyncSession,
 ) -> None:
     if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("درخواست معتبر نیست.", show_alert=True)
+        await callback.answer("این درخواست معتبر نیست.", show_alert=True)
         return
     owner = await _owner_user(session, callback.from_user)
     if owner is None:
-        await callback.answer("دسترسی مالک سامانه لازم است.", show_alert=True)
+        await callback.answer("این بخش فقط برای مالک سامانه فعاله.", show_alert=True)
         await state.clear()
         return
     await state.clear()
     await callback.answer("ارسال لغو شد.")
     await callback.message.edit_text("❌ ارسال پیام همگانی لغو شد.")
     await callback.message.answer(
-        "به پنل اصلی بازگشتید.",
+        "به منوی اصلی برگشتی.",
         reply_markup=main_menu(is_owner=True),
     )
 
@@ -255,11 +255,11 @@ async def confirm_broadcast(
     session: AsyncSession,
 ) -> None:
     if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("درخواست معتبر نیست.", show_alert=True)
+        await callback.answer("این درخواست معتبر نیست.", show_alert=True)
         return
     owner = await _owner_user(session, callback.from_user)
     if owner is None:
-        await callback.answer("دسترسی مالک سامانه لازم است.", show_alert=True)
+        await callback.answer("این بخش فقط برای مالک سامانه فعاله.", show_alert=True)
         await state.clear()
         return
 
@@ -267,7 +267,7 @@ async def confirm_broadcast(
     template = data.get("broadcast_template")
     campaign_id = data.get("broadcast_campaign_id")
     if not isinstance(template, str) or not campaign_id:
-        await callback.answer("پیش‌نویس پیدا نشد یا منقضی شده است.", show_alert=True)
+        await callback.answer("پیش‌نویس پیدا نشد یا اعتبارش تموم شده. دوباره شروع کن.", show_alert=True)
         await state.clear()
         return
 
@@ -283,8 +283,8 @@ async def confirm_broadcast(
     )).all())
     if not recipients:
         await state.clear()
-        await callback.answer("مخاطب فعالی وجود ندارد.", show_alert=True)
-        await callback.message.edit_text("هیچ مخاطب فعالی برای ارسال پیدا نشد.")
+        await callback.answer("مخاطب فعالی برای ارسال پیدا نشد.", show_alert=True)
+        await callback.message.edit_text("مخاطب فعالی برای ارسال پیدا نشد.")
         return
 
     scheduled_at = datetime.now(timezone.utc)
@@ -346,22 +346,22 @@ async def confirm_broadcast(
 
     if not rows:
         await state.clear()
-        await callback.answer("متنی با طول مجاز برای ارسال پیدا نشد.", show_alert=True)
+        await callback.answer("هیچ‌کدوم از پیام‌ها در محدودیت مجاز تلگرام جا نشدن.", show_alert=True)
         await callback.message.edit_text(
-            f"هیچ پیامی در صف قرار نگرفت. تمام {skipped_too_long} مخاطب به دلیل طول بیش از حد متن رد شدند."
+            f"هیچ پیامی در صف قرار نگرفت؛ متن {skipped_too_long} مخاطب از محدودیت تلگرام طولانی‌تر بود."
         )
-        await callback.message.answer("به پنل اصلی بازگشتید.", reply_markup=main_menu(is_owner=True))
+        await callback.message.answer("به منوی اصلی برگشتی.", reply_markup=main_menu(is_owner=True))
         return
 
     await state.clear()
-    await callback.answer("پیام‌ها در صف ارسال ثبت شدند.")
+    await callback.answer("پیام‌ها با موفقیت در صف ارسال قرار گرفتن.")
     await callback.message.edit_text(
-        "✅ <b>درخواست ارسال همگانی ثبت شد</b>\n\n"
-        f"📨 پیام‌های قرارگرفته در صف: <b>{queued}</b>\n"
-        f"⏭ ردشده به‌دلیل طول بیش از حد: <b>{skipped_too_long}</b>\n\n"
-        "ارسال توسط Worker انجام می‌شود. کاربرانی که ربات را مسدود کرده باشند هنگام تحویل از صف کنار گذاشته می‌شوند.",
+        "✅ <b>ارسال همگانی ثبت شد</b>\n\n"
+        f"📨 پیام‌های در صف: <b>{queued}</b>\n"
+        f"⏭ پیام‌های ردشده به‌دلیل طول زیاد: <b>{skipped_too_long}</b>\n\n"
+        "ارسال توسط سیستم انجام می‌شه. پیام به کاربرانی که ربات رو مسدود کرده باشن تحویل داده نمی‌شه.",
     )
     await callback.message.answer(
-        "به پنل اصلی بازگشتید.",
+        "به منوی اصلی برگشتی.",
         reply_markup=main_menu(is_owner=True),
     )

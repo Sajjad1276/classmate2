@@ -19,7 +19,7 @@ from classmate.bot.handlers.ui import (
     render_panel,
 )
 from classmate.bot.keyboards import cancel_kb, class_picker, education_result_kb
-from classmate.bot.states import JoinForm, SearchForm
+from classmate.bot.states import JoinForm
 from classmate.domain.dates import jalali_date, jalali_datetime, persian_weekday
 from classmate.core.enums import RecordStatus
 from classmate.db.models import ClassGroup, DailyReport, Exam, Homework, Subject
@@ -29,7 +29,6 @@ from classmate.services.phase1 import (
     dashboard_data,
     get_preferences,
     list_announcements,
-    search_records,
 )
 
 router = Router(name="phase1")
@@ -40,7 +39,7 @@ WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چه
 async def _require_private_callback(callback: CallbackQuery) -> bool:
     if callback.message is None or callback.message.chat.type != "private":
         await callback.answer(
-            "این عملیات فقط از گفت‌وگوی خصوصی ربات در دسترس است.",
+            "این عملیات رو فقط از گفت‌وگوی خصوصی ربات انجام بده.",
             show_alert=True,
         )
         return False
@@ -50,7 +49,7 @@ async def _require_private_callback(callback: CallbackQuery) -> bool:
 async def _require_private_message(message: Message, state: FSMContext) -> bool:
     if message.chat.type != "private":
         await state.clear()
-        await message.answer("این عملیات فقط در گفت‌وگوی خصوصی ربات انجام می‌شود.")
+        await message.answer("این عملیات رو فقط از گفت‌وگوی خصوصی ربات انجام بده.")
         return False
     return True
 
@@ -102,7 +101,7 @@ async def _render_dashboard(message: Message, session: AsyncSession, user) -> No
         await render_panel(
             message,
             "🏠 <b>داشبورد من</b>\n\n"
-            "هنوز عضو هیچ کلاسی نیستید. برای دیدن تکالیف، امتحانات و برنامه، ابتدا با کد دعوت وارد یک کلاس شوید.",
+            "هنوز عضو هیچ کلاسی نیستی. با کد دعوت وارد کلاست شو تا برنامه و کارهای پیش‌رو رو ببینی.",
             dashboard_empty_kb(),
         )
         return
@@ -120,7 +119,7 @@ async def _render_dashboard(message: Message, session: AsyncSession, user) -> No
         await render_panel(
             message,
             "🏠 <b>داشبورد من</b>\n\n"
-            "اطلاعات داشبورد موقتاً در دسترس نیست. لطفاً دوباره به‌روزرسانی کنید یا از بخش آموزشی ادامه دهید.",
+            "اطلاعات وضعیت امروز فعلاً در دسترس نیست. کمی بعد دوباره تلاش کن.",
             dashboard_kb(),
         )
         return
@@ -130,36 +129,36 @@ async def _render_dashboard(message: Message, session: AsyncSession, user) -> No
         "",
         f"🏫 {len(data['today_lessons'])} کلاس امروز  ·  📚 {len(data['homework'])} تکلیف  ·  📝 {len(data['exams'])} امتحان",
         f"📣 {len(data['announcements'])} اطلاعیه فعال",
-        "فعالیت‌های مهم هفت روز آینده:",
+        "مهم‌ترین اتفاق‌های هفت روز آینده:",
     ]
     if data["today_lessons"]:
         lines.append("\n🏫 <b>برنامه امروز</b>")
         for entry, subject, cls in data["today_lessons"][:6]:
-            time = entry.starts_at.strftime("%H:%M") if entry.starts_at else "زمان نامشخص"
+            time = entry.starts_at.strftime("%H:%M") if entry.starts_at else "زمان ثبت نشده"
             lines.append(f"• {time} — {escape(subject.name)} | {escape(cls.name)}")
     if data["homework"]:
-        lines.append(f"\n📚 <b>تکالیف نزدیک</b> ({len(data['homework'])})")
+        lines.append(f"\n📚 <b>تکالیف نزدیک به موعد</b> ({len(data['homework'])})")
         for hw, subject, cls in data["homework"][:5]:
             due = jalali_date(hw.due_on) if hw.due_on else "بدون موعد"
             lines.append(
                 f"• {escape(subject.name)} — {escape(hw.title)} | {due} | {escape(cls.name)}"
             )
     else:
-        lines.append("\n📚 تکلیف نزدیک به موعدی ندارید.")
+        lines.append("\n📚 فعلاً تکلیف نزدیک به موعد نداری.")
     if data["exams"]:
-        lines.append(f"\n📝 <b>امتحانات پیش‌رو</b> ({len(data['exams'])})")
+        lines.append(f"\n📝 <b>امتحان‌های پیش‌رو</b> ({len(data['exams'])})")
         for exam, subject, cls in data["exams"][:5]:
             lines.append(
                 f"• {escape(subject.name)} — {escape(exam.title)} | {jalali_datetime(exam.scheduled_at, timezone_by_class.get(cls.id, 'Asia/Tehran'))} | {escape(cls.name)}"
             )
     else:
-        lines.append("\n📝 امتحان پیش‌رویی ثبت نشده است.")
+        lines.append("\n📝 فعلاً امتحانی برای نمایش ثبت نشده.")
     if data["announcements"]:
-        lines.append(f"\n📣 <b>آخرین اطلاعیه‌ها</b> ({len(data['announcements'])})")
+        lines.append(f"\n📣 <b>اطلاعیه‌های تازه</b> ({len(data['announcements'])})")
         for item, cls in data["announcements"][:3]:
             lines.append(f"• {escape(item.title)} — {escape(cls.name)}")
     else:
-        lines.append("\n📣 اطلاعیه جدیدی برای کلاس‌های شما وجود ندارد.")
+        lines.append("\n📣 اطلاعیه جدیدی برای کلاس‌هات ثبت نشده.")
     await render_panel(message, "\n".join(lines), dashboard_kb())
 
 
@@ -182,7 +181,7 @@ async def dashboard_callback(callback: CallbackQuery, session: AsyncSession) -> 
     )
     await delete_panel(callback.message)
     await _render_dashboard(callback.message, session, user)
-    await callback.answer("داشبورد به‌روزرسانی شد.")
+    await callback.answer("وضعیت امروز به‌روزرسانی شد.")
 
 
 @router.callback_query(F.data == "dashboard:today")
@@ -213,7 +212,7 @@ async def calendar_entry(callback: CallbackQuery, session: AsyncSession) -> None
     if not classes:
         await render_panel(
             callback.message,
-            "هنوز عضو کلاسی نیستید. برای مشاهده تقویم، ابتدا با کد دعوت وارد یک کلاس شوید.",
+            "برای دیدن تقویم، اول با کد دعوت وارد کلاست شو.",
             dashboard_empty_kb(),
         )
     elif len(classes) == 1:
@@ -227,7 +226,7 @@ async def calendar_entry(callback: CallbackQuery, session: AsyncSession) -> None
     else:
         await render_panel(
             callback.message,
-            "🏫 کلاس موردنظر برای مشاهده تقویم را انتخاب کنید:",
+            "🏫 کلاسی که می‌خوای تقویمش رو ببینی انتخاب کن:",
             class_picker(classes, action="calendar", back_callback="p1:dashboard"),
         )
     await callback.answer()
@@ -239,7 +238,7 @@ async def dashboard_join(callback: CallbackQuery, state: FSMContext) -> None:
         return
     await delete_panel(callback.message)
     await state.set_state(JoinForm.code)
-    await callback.message.answer("🔑 کد دعوت کلاس را ارسال کنید:", reply_markup=cancel_kb())
+    await callback.message.answer("🔑 کد دعوت کلاست رو بفرست:", reply_markup=cancel_kb())
     await callback.answer()
 
 
@@ -258,7 +257,7 @@ async def preferences_entry(callback: CallbackQuery, session: AsyncSession) -> N
     if not classes:
         await render_panel(
             callback.message,
-            "برای تنظیم اعلان‌ها ابتدا عضو یک کلاس شوید.",
+            "برای تنظیم اعلان‌ها، اول با کد دعوت وارد یک کلاس شو.",
             education_result_kb(back_callback),
         )
     elif len(classes) == 1:
@@ -269,7 +268,7 @@ async def preferences_entry(callback: CallbackQuery, session: AsyncSession) -> N
     else:
         await render_panel(
             callback.message,
-            "🏫 کلاس موردنظر برای تنظیم اعلان‌ها را انتخاب کنید:",
+            "🏫 کلاسی که می‌خوای اعلان‌هاش رو تنظیم کنی انتخاب کن:",
             class_picker(classes, action="prefs", back_callback=back_callback),
         )
     await callback.answer()
@@ -285,14 +284,14 @@ async def _render_calendar(
 ) -> None:
     context = await get_class_with_school(session, class_id)
     if context is None:
-        await message.answer("کلاس موردنظر پیدا نشد.")
+        await message.answer("این کلاس پیدا نشد یا دیگه فعال نیست.")
         return
     timezone_name = context[2].timezone
     local_today = datetime.now(ZoneInfo(timezone_name)).date()
     timetable, exams, homeworks = await calendar_rows(
         session, class_id, local_today, timezone_name=timezone_name
     )
-    lines = [f"📅 <b>تقویم آموزشی — {escape(class_name)}</b>", "", "رویدادهای هفت روز آینده:"]
+    lines = [f"📅 <b>تقویم آموزشی — {escape(class_name)}</b>", "", "برنامه هفت روز آینده:"]
     if exams:
         lines.append("\n📝 <b>امتحانات</b>")
         for exam, subject in exams:
@@ -308,56 +307,11 @@ async def _render_calendar(
     if todays:
         lines.append("\n🏫 <b>کلاس‌های امروز</b>")
         for entry, subject in todays:
-            time = entry.starts_at.strftime("%H:%M") if entry.starts_at else "زمان نامشخص"
+            time = entry.starts_at.strftime("%H:%M") if entry.starts_at else "زمان ثبت نشده"
             lines.append(f"• زنگ {entry.period} — {escape(subject.name)} ({time})")
     if not exams and not homeworks and not todays:
-        lines.append("\nبرای این بازه رویداد آموزشی ثبت نشده است.")
+        lines.append("\nبرای این بازه هنوز رویداد آموزشی ثبت نشده.")
     await render_panel(message, "\n".join(lines), dashboard_kb(back_callback))
-
-
-@router.message(F.text.in_({"🔎 جست‌وجو", "جست‌وجو"}))
-async def search_entry(message: Message, state: FSMContext) -> None:
-    if message.chat.type != "private":
-        return
-    await state.set_state(SearchForm.query)
-    await message.answer(
-        "🔎 عبارت جست‌وجو را وارد کنید؛ مانند نام درس، تکلیف یا امتحان:", reply_markup=cancel_kb()
-    )
-
-
-@router.message(SearchForm.query, F.text)
-async def search_submit(message: Message, state: FSMContext, session: AsyncSession) -> None:
-    if not await _require_private_message(message, state):
-        return
-    if message.text == "❌ انصراف":
-        await state.clear()
-        user = await get_user(session, message.from_user, private=message.chat.type == "private")
-        await message.answer(
-            "جست‌وجو لغو شد.",
-            reply_markup=await menu_for(session, user),
-        )
-        return
-    user = await get_user(session, message.from_user, private=message.chat.type == "private")
-    classes = await classes_for_user(session, user)
-    rows = await search_records(session, [row[0] for row in classes], message.text)
-    await state.clear()
-    if not rows:
-        await message.answer(
-            "نتیجه‌ای برای جست‌وجوی شما پیدا نشد.", reply_markup=await menu_for(session, user)
-        )
-        return
-    lines = [f"🔎 <b>نتایج جست‌وجو برای «{escape(message.text.strip())}»</b>"]
-    for kind, row in rows[:20]:
-        if kind == "homework":
-            item, subject, cls = row
-            lines.append(f"\n📚 {escape(subject.name)} — {escape(item.title)} | {escape(cls.name)}")
-        elif kind == "exam":
-            item, subject, cls = row
-            lines.append(f"\n📝 {escape(subject.name)} — {escape(item.title)} | {escape(cls.name)}")
-        else:
-            item, cls = row
-            lines.append(f"\n📋 {escape(item.title or 'گزارش روزانه')} | {escape(cls.name)}")
-    await message.answer("\n".join(lines), reply_markup=await menu_for(session, user))
 
 
 @router.message(F.text.in_({"🔔 اعلان‌ها", "🔔 تنظیم اعلان‌ها", "اعلان‌ها", "تنظیم اعلان‌ها"}))
@@ -367,12 +321,12 @@ async def notification_settings(message: Message, session: AsyncSession) -> None
     user = await get_user(session, message.from_user, private=message.chat.type == "private")
     classes = await classes_for_user(session, user)
     if not classes:
-        await message.answer("برای تنظیم اعلان‌ها ابتدا عضو یک کلاس شوید.")
+        await message.answer("برای تنظیم اعلان‌ها، اول با کد دعوت وارد یک کلاس شو.")
         return
     if len(classes) > 1:
         await render_panel(
             message,
-            "🏫 کلاس موردنظر را انتخاب کنید:",
+            "🏫 کلاسی که می‌خوای ببینی رو انتخاب کن:",
             class_picker(classes, action="prefs", back_callback="ui:home"),
         )
         return
@@ -394,13 +348,13 @@ async def _render_preferences(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=f"📚 تکالیف: {'فعال' if pref.homework_enabled else 'خاموش'}",
+                    text=f"📚 تکالیف: {'روشن' if pref.homework_enabled else 'خاموش'}",
                     callback_data=f"p1:toggle:hw:{class_id}:{back_token}",
                 )
             ],
             [
                 InlineKeyboardButton(
-                    text=f"📝 امتحانات: {'فعال' if pref.exams_enabled else 'خاموش'}",
+                    text=f"📝 امتحان‌ها: {'روشن' if pref.exams_enabled else 'خاموش'}",
                     callback_data=f"p1:toggle:exam:{class_id}:{back_token}",
                 )
             ],
@@ -409,7 +363,7 @@ async def _render_preferences(
     )
     await render_panel(
         message,
-        f"🔔 <b>تنظیم اعلان‌ها — {escape(class_name)}</b>\n\nاعلان‌های موردنظر را فعال یا خاموش کنید.",
+        f"🔔 <b>تنظیم اعلان‌ها — {escape(class_name)}</b>\n\nانتخاب کن اعلان‌های کدوم مورد برات ارسال بشه.",
         kb,
     )
 
@@ -428,7 +382,7 @@ async def toggle_preference(callback: CallbackQuery, session: AsyncSession) -> N
     )
     class_id = int(class_id_s)
     if not await user_can_access_class(session, user, class_id):
-        await callback.answer("دسترسی شما به این کلاس فعال نیست.", show_alert=True)
+        await callback.answer("دسترسی این کلاس برای حساب تو فعّال نیست.", show_alert=True)
         return
     pref = await get_preferences(session, user.id, class_id)
     if kind == "hw":
@@ -441,13 +395,13 @@ async def toggle_preference(callback: CallbackQuery, session: AsyncSession) -> N
             inline_keyboard=[
                 [
                     InlineKeyboardButton(
-                        text=f"📚 تکالیف: {'فعال' if pref.homework_enabled else 'خاموش'}",
+                        text=f"📚 تکالیف: {'روشن' if pref.homework_enabled else 'خاموش'}",
                         callback_data=f"p1:toggle:hw:{class_id}:{back_token}",
                     )
                 ],
                 [
                     InlineKeyboardButton(
-                        text=f"📝 امتحانات: {'فعال' if pref.exams_enabled else 'خاموش'}",
+                        text=f"📝 امتحان‌ها: {'روشن' if pref.exams_enabled else 'خاموش'}",
                         callback_data=f"p1:toggle:exam:{class_id}:{back_token}",
                     )
                 ],
@@ -455,7 +409,7 @@ async def toggle_preference(callback: CallbackQuery, session: AsyncSession) -> N
             ]
         )
     )
-    await callback.answer("تنظیم اعلان‌ها به‌روزرسانی شد.")
+    await callback.answer("تنظیمات اعلان‌ها ذخیره شد. ✅")
 
 
 @router.message(F.text.in_({"📣 اطلاعیه‌ها", "اطلاعیه‌ها"}))
@@ -471,9 +425,9 @@ async def announcements(
     classes = await classes_for_user(session, user)
     rows = await list_announcements(session, [row[0] for row in classes])
     if not rows:
-        text = "📣 <b>اطلاعیه‌ها</b>\n\nاطلاعیه فعالی برای کلاس‌های شما وجود ندارد."
+        text = "📣 <b>اطلاعیه‌ها</b>\n\nفعلاً اطلاعیه فعالی برای کلاس‌هات ثبت نشده."
     else:
-        parts = ["📣 <b>آخرین اطلاعیه‌ها</b>"]
+        parts = ["📣 <b>اطلاعیه‌های تازه</b>"]
         for item, cls in rows:
             parts.append(f"\n<b>{escape(item.title)}</b> — {escape(cls.name)}\n{escape(item.body)}")
         text = "\n".join(parts)

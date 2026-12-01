@@ -25,8 +25,8 @@ async def schedule_approved_record_reminders(
 
     if entity_type == EntityType.EXAM.value and isinstance(record, Exam):
         t = record.scheduled_at.astimezone(zone)
-        jobs.append((t - timedelta(hours=24), f"یادآوری امتحان (۲۴ ساعت مانده): {record.title}"))
-        jobs.append((t - timedelta(hours=1), f"یادآوری امتحان (۱ ساعت مانده): {record.title}"))
+        jobs.append((t - timedelta(hours=24), f"یادآوری امتحان: {record.title} (۲۴ ساعت دیگه)"))
+        jobs.append((t - timedelta(hours=1), f"یادآوری امتحان: {record.title} (۱ ساعت دیگه)"))
     elif entity_type == EntityType.HOMEWORK.value and isinstance(record, Homework):
         if record.due_on:
             # Schedule the reminder for 18:00 on the day before the deadline.

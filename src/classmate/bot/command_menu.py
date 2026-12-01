@@ -3,8 +3,8 @@
 from aiogram import Bot
 from aiogram.types import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats
 
-PRIVATE = [BotCommand(command="start", description="نمایش منوی اصلی ClassMate")]
-GROUP = [BotCommand(command="start", description="نمایش راهنمای سریع")]
+PRIVATE = [BotCommand(command="start", description="باز کردن منوی اصلی ClassMate")]
+GROUP = [BotCommand(command="start", description="راهنمای سریع ClassMate در گروه")]
 
 
 async def setup_default_commands(bot: Bot) -> None:

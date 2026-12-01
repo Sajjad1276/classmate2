@@ -35,7 +35,7 @@ async def ensure_user(
         return user
 
     if not user.is_active:
-        raise PermissionError("حساب کاربری شما غیرفعال شده است.")
+        raise PermissionError("حساب کاربری تو غیرفعال شده. برای پیگیری با پشتیبانی در ارتباط باش.")
 
     # Bootstrap admins are promoted from trusted deployment configuration only.
     if is_bootstrap_admin and not user.is_platform_admin:

@@ -39,7 +39,7 @@ EVENT_LABELS = {
 }
 WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"]
 DEFAULT_INTERVAL_HOURS = 8
-DEFAULT_MESSAGE_TEMPLATE = "⌯ یادآوری برنامهٔ {class_name}\\n\\n◈ برنامهٔ پیش‌رو\\n\\n{events}\\n\\nᯓ ClassMate"
+DEFAULT_MESSAGE_TEMPLATE = "📅 یادآوری برنامه {class_name}\\n\\nرویدادهای پیش‌رو:\\n\\n{events}\\n\\nClassMate"
 BATCH_SIZE = 200
 
 
@@ -52,12 +52,12 @@ def parse_jalali_date(value: str) -> date:
     clean = normalize_digits(value.strip()).replace("-", "/")
     parts = clean.split("/")
     if len(parts) != 3:
-        raise ValueError("تاریخ را به شکل ۱۴۰۵/۰۹/۱۱ وارد کنید.")
+        raise ValueError("تاریخ رو به شکل ۱۴۰۵/۰۹/۱۱ بفرست.")
     try:
         year, month, day = (int(part) for part in parts)
         return jdatetime.date(year, month, day).togregorian()
     except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError("تاریخ شمسی معتبر نیست؛ سال، ماه و روز را بررسی کنید.") from exc
+        raise ValueError("این تاریخ شمسی معتبر نیست. سال، ماه و روز رو بررسی کن.") from exc
 
 
 def format_jalali_date(value: date) -> str:

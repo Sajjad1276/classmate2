@@ -96,13 +96,13 @@ async def _build_group_management_panel(
 
     class_group, _, school = context
     if class_group.group_chat_id is None:
-        connection_status = "⚪️ <b>ثبت نشده</b>"
-        group_details = "هنوز گروهی به این کلاس متصل نشده است."
-        action_text = "➕ اتصال گروه"
+        connection_status = "⚪️ <b>هنوز وصل نشده</b>"
+        group_details = "هنوز گروهی به این کلاس وصل نشده."
+        action_text = "➕ وصل کردن گروه"
         status_button = []
     else:
         group_details = (
-            f"نام گروه: <b>{escape(class_group.group_chat_title or 'بدون عنوان')}</b>\n"
+            f"گروه: <b>{escape(class_group.group_chat_title or 'بدون عنوان')}</b>\n"
             f"شناسه گروه: <code>{class_group.group_chat_id}</code>"
         )
         try:
@@ -112,39 +112,39 @@ async def _build_group_management_panel(
                 user_id=bot_user.id,
             )
             if bot_member.status in {"administrator", "creator"}:
-                connection_status = "✅ <b>فعال</b> — ربات دسترسی مدیر دارد."
+                connection_status = "✅ <b>فعاله</b> — ربات دسترسی مدیر داره."
             elif bot_member.status in {"member", "restricted"}:
-                connection_status = "⚠️ <b>نیازمند دسترسی</b> — ربات عضو گروه است اما مدیر نیست."
+                connection_status = "⚠️ <b>نیاز به دسترسی</b> — ربات عضو گروهه، اما مدیر نیست."
             else:
-                connection_status = "🔴 <b>قطع شده</b> — ربات دیگر عضو گروه نیست."
+                connection_status = "🔴 <b>قطع شده</b> — ربات دیگه عضو گروه نیست."
         except TelegramAPIError:
-            connection_status = "⚠️ <b>قابل بررسی نیست</b> — دسترسی تلگرام برای بررسی وضعیت کافی نیست."
+            connection_status = "⚠️ <b>نامشخص</b> — تلگرام اجازه بررسی وضعیت اتصال رو نمی‌ده."
             logger.exception(
                 "Could not inspect linked Telegram group",
                 extra={"class_id": class_id, "chat_id": class_group.group_chat_id},
             )
-        action_text = "🔄 تغییر گروه متصل"
+        action_text = "🔄 تغییر گروه کلاس"
         status_button = [[
             InlineKeyboardButton(
-                text="🔄 بررسی مجدد اتصال",
+                text="🔄 بررسی دوباره اتصال",
                 callback_data=f"group:manage:{class_id}{origin_suffix}",
             )
         ]]
 
     body = (
-        f"🛠 <b>مدیریت گروه کلاس {escape(class_group.name)}</b>\n"
+        f"🛠 <b>گروه کلاس {escape(class_group.name)}</b>\n"
         f"🏫 مدرسه: {escape(school.name)}\n"
         f"🎓 پایه: {escape(class_group.grade)}\n\n"
         f"وضعیت اتصال: {connection_status}\n"
         f"{group_details}\n\n"
-        "از این پنل می‌توانید گروه متصل را جایگزین کنید یا وضعیت دسترسی ربات را دوباره بررسی کنید."
+        "از این بخش می‌تونی گروه کلاس رو وصل یا جایگزین کنی و وضعیت دسترسی ربات رو بررسی کنی."
     )
     back_callback = (
         f"owner:class:{class_id}"
         if origin == "owner"
         else (f"ui:classes:{page}" if page else "ui:classes")
     )
-    back_text = "‹ بازگشت به مشخصات کلاس" if origin == "owner" else "‹ بازگشت به فهرست کلاس‌ها"
+    back_text = "‹ مشخصات کلاس" if origin == "owner" else "‹ فهرست کلاس‌ها"
     markup = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
             text=action_text,
@@ -203,7 +203,7 @@ async def group_manage_panel(
     session: AsyncSession,
 ) -> None:
     if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("مدیریت گروه فقط از گفت‌وگوی خصوصی امکان‌پذیر است.", show_alert=True)
+        await callback.answer("مدیریت گروه رو فقط از گفت‌وگوی خصوصی ربات انجام بده.", show_alert=True)
         return
 
     parts = (callback.data or "").split(":")
@@ -211,14 +211,14 @@ async def group_manage_panel(
     origin, page, origin_suffix = _group_origin(parts)
     actor = await get_user(session, callback.from_user, private=True)
     if not await is_class_manager(session, actor, class_id):
-        await callback.answer("فقط مدیر کلاس یا مدیر مدرسه می‌تواند این بخش را باز کند.", show_alert=True)
+        await callback.answer("فقط مدیر کلاس یا مدیر مدرسه می‌تونه این بخش رو باز کنه.", show_alert=True)
         return
 
     view = await _build_group_management_panel(
         callback.bot, session, class_id, origin, page, origin_suffix
     )
     if view is None:
-        await callback.answer("کلاس یا مدرسهٔ فعال پیدا نشد.", show_alert=True)
+        await callback.answer("کلاس یا مدرسه فعال پیدا نشد.", show_alert=True)
         return
 
     await callback.answer()
@@ -228,24 +228,23 @@ async def group_manage_panel(
 @router.callback_query(F.data.regexp(r"^group:help:[0-9]+(?::owner|:classes:[0-9]+)?$"))
 async def group_management_help(callback: CallbackQuery, session: AsyncSession) -> None:
     if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("راهنمای گروه فقط در گفت‌وگوی خصوصی در دسترس است.", show_alert=True)
+        await callback.answer("راهنمای مدیریت گروه رو فقط از گفت‌وگوی خصوصی ربات باز کن.", show_alert=True)
         return
     parts = (callback.data or "").split(":")
     class_id = int(parts[2])
     _origin, _page, origin_suffix = _group_origin(["group", "manage", *parts[2:]])
     actor = await get_user(session, callback.from_user, private=True)
     if not await is_class_manager(session, actor, class_id):
-        await callback.answer("دسترسی مدیریت این کلاس برای شما فعال نیست.", show_alert=True)
+        await callback.answer("دسترسی مدیریت این کلاس برای حساب تو فعّال نیست.", show_alert=True)
         return
 
     await callback.message.edit_text(
-        "📖 <b>راهنمای مدیریت گروه</b>\n\n"
-        "۱. ربات ClassMate را به گروه موردنظر اضافه کنید تا عضو گروه باشد.\n"
-        "۲. از این صفحه «اتصال گروه» یا «تغییر گروه متصل» را بزنید.\n"
-        "۳. گروه را از انتخاب‌گر تلگرام انتخاب کنید؛ شما باید مدیر گروه باشید.\n"
-        "۴. تلگرام دسترسی‌های درخواستی را اعمال می‌کند و ربات وضعیت مدیر بودن خودش را بررسی می‌کند.\n"
-        "۵. پس از ثبت، پیام تأیید و لینک ورود دانش‌آموزان در گروه ارسال می‌شود.\n\n"
-        "برای جایگزینی گروه، همین فرایند را دوباره انجام دهید. گروه قبلی تا زمان ثبت موفق گروه جدید متصل باقی می‌ماند.",
+        "📖 <b>راهنمای اتصال گروه</b>\n\n"
+        "۱. ربات ClassMate رو به گروه اضافه کن و دسترسی مدیر بهش بده.\n"
+        "۲. از همین صفحه «وصل کردن گروه» رو انتخاب کن.\n"
+        "۳. گروه موردنظر رو از انتخاب‌گر تلگرام انتخاب کن؛ باید مدیر همون گروه باشی.\n"
+        "۴. بعد از انتخاب، ربات دسترسی‌ها رو بررسی می‌کنه و گروه رو به کلاس وصل می‌کنه.\n\n"
+        "برای تغییر گروه هم همین مراحل رو انجام بده. گروه قبلی تا وقتی گروه جدید با موفقیت وصل نشه، فعال می‌مونه.",
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[
                 [
@@ -273,14 +272,14 @@ async def group_link_start(
     state: FSMContext,
 ) -> None:
     if callback.message is None or callback.message.chat.type not in {"group", "supergroup"}:
-        await callback.answer("این دکمه باید داخل گروه تلگرام استفاده شود.", show_alert=True)
+        await callback.answer("این دکمه رو باید داخل خود گروه تلگرام بزنی.", show_alert=True)
         return
     await state.clear()
     await state.set_state(GroupLinkForm.code)
     await callback.answer()
     await callback.message.answer(
-        "کد یک‌بارمصرف اتصال کلاس را ارسال کنید.\n"
-        "فقط مدیر یا مالک گروه مجاز است این کار را انجام دهد.",
+        "کد یک‌بارمصرف اتصال کلاس رو بفرست.\n"
+        "فقط مدیر یا مالک همین گروه می‌تونه این کار رو انجام بده.",
         reply_markup=_cancel_group_link_keyboard(),
     )
 
@@ -304,13 +303,13 @@ async def link_group_code_input(
 ) -> None:
     if message.chat.type not in {"group", "supergroup"} or message.from_user is None:
         await state.clear()
-        await message.answer("اتصال گروه فقط داخل گروه تلگرام انجام می‌شود.")
+        await message.answer("اتصال گروه رو فقط داخل خود گروه تلگرام انجام بده.")
         return
 
     code = (message.text or "").strip().upper()
     if not 16 <= len(code) <= 64 or any(ch.isspace() for ch in code):
         await message.answer(
-            "کد اتصال معتبر نیست؛ کد را بدون فاصله دوباره ارسال کنید.",
+            "کد اتصال معتبر نیست. بدون فاصله دوباره بفرستش.",
             reply_markup=_cancel_group_link_keyboard(),
         )
         return
@@ -327,7 +326,7 @@ async def link_group_code_input(
         )
     except TelegramAPIError:
         await message.answer(
-            "برای اتصال، ابتدا ربات ClassMate را در گروه مدیر کنید و دوباره تلاش کنید.",
+            "برای اتصال، اول ربات ClassMate رو در گروه مدیر کن و دوباره تلاش کن.",
             reply_markup=_cancel_group_link_keyboard(),
         )
         return
@@ -346,16 +345,16 @@ async def link_group_code_input(
             )
     except (PermissionError, ValueError) as exc:
         await message.answer(
-            f"{exc}\n\nکد صحیح را دوباره ارسال کنید یا اتصال را لغو کنید.",
+            f"{exc}\n\nکد رو دوباره بفرست یا اتصال رو لغو کن.",
             reply_markup=_cancel_group_link_keyboard(),
         )
         return
 
     await state.clear()
     await message.answer(
-        "✅ اتصال گروه با موفقیت انجام شد.\n"
+        "✅ گروه با موفقیت به کلاس وصل شد.\n"
         f"کلاس: <b>{linked_class.name}</b>\n"
-        "گروه قبلی این کلاس در صورت وجود جایگزین شد و کد یک‌بارمصرف دیگر قابل استفاده نیست."
+        "گروه قبلی در صورت وجود جایگزین شد. کد یک‌بارمصرف هم دیگه قابل استفاده نیست."
     )
 
 
@@ -366,14 +365,14 @@ async def select_group_for_class(
     session: AsyncSession,
 ) -> None:
     if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("انتخاب گروه فقط از پنل خصوصی امکان‌پذیر است.", show_alert=True)
+        await callback.answer("انتخاب گروه رو فقط از پنل خصوصی ربات انجام بده.", show_alert=True)
         return
     parts = (callback.data or "").split(":")
     class_id = int(parts[2])
     origin, page, _origin_suffix = _group_origin(["group", "manage", *parts[2:]])
     actor = await get_user(session, callback.from_user, private=True)
     if not await is_class_manager(session, actor, class_id):
-        await callback.answer("شما مجاز به مدیریت این کلاس نیستید.", show_alert=True)
+        await callback.answer("دسترسی مدیریت این کلاس برای حساب تو فعّال نیست.", show_alert=True)
         return
 
     await state.clear()
@@ -403,15 +402,15 @@ async def select_group_for_class(
     # never be visible together.
     await callback.message.edit_text(
         "📂 <b>انتخاب گروه کلاس</b>\n\n"
-        "درخواست انتخاب گروه در پیام بعدی نمایش داده می‌شود. برای بازگشت، «لغو انتخاب» را بزنید.",
+        "درخواست انتخاب گروه در پیام بعدی نمایش داده می‌شه. برای برگشت، «لغو انتخاب» رو بزن.",
         reply_markup=None,
     )
     await callback.message.answer(
         LINE_BREAK.join([
             "📂 <b>انتخاب گروه کلاس</b>",
-            "ابتدا ربات ClassMate را به گروه اضافه کنید تا عضو آن باشد؛ لازم نیست مجوزهای مدیر را دستی تنظیم کنید.",
-            "درخواست تلگرام فقط گروه‌هایی را نشان می‌دهد که شما مدیر آن باشید. هنگام انتخاب، دسترسی‌های پایهٔ مدیر که در درخواست تنظیم شده‌اند به ربات اعطا می‌شوند.",
-            "بعد از انتخاب و بررسی دسترسی‌ها، گروه بدون کد و تأیید مرحلهٔ دوم به همین کلاس متصل می‌شود.",
+            "اول ربات ClassMate رو به گروه اضافه کن تا عضو گروه باشه. لازم نیست دسترسی‌ها رو دستی تنظیم کنی.",
+            "تلگرام فقط گروه‌هایی رو نشون می‌ده که مدیرشون هستی. با انتخاب گروه، دسترسی‌های درخواستی به ربات داده می‌شه.",
+            "بعد از انتخاب و بررسی دسترسی‌ها، گروه مستقیم به همین کلاس وصل می‌شه.",
         ]),
         reply_markup=picker,
     )
@@ -452,7 +451,7 @@ async def group_chat_selected(
 
     if message.chat.type != "private" or message.from_user is None:
         await state.clear()
-        await message.answer("انتخاب گروه فقط از گفت‌وگوی خصوصی ربات انجام می‌شود.")
+        await message.answer("انتخاب گروه رو فقط از گفت‌وگوی خصوصی ربات انجام بده.")
         return
     if not class_id or shared.request_id != int(class_id):
         await _return_to_group_management(
@@ -462,7 +461,7 @@ async def group_chat_selected(
             class_id=int(class_id) if class_id else None,
             origin=origin,
             page=origin_page,
-            notice="❌ درخواست انتخاب گروه معتبر نیست؛ دوباره از مدیریت همان کلاس اقدام کنید.",
+            notice="درخواست انتخاب گروه معتبر نیست. از مدیریت همون کلاس دوباره شروع کن.",
         )
         return
 
@@ -475,7 +474,7 @@ async def group_chat_selected(
             class_id=None,
             origin=origin,
             page=origin_page,
-            notice="❌ دسترسی مدیریت این کلاس برای حساب شما فعال نیست.",
+            notice="دسترسی مدیریت این کلاس برای حساب تو فعّال نیست.",
         )
         return
 
@@ -492,15 +491,15 @@ async def group_chat_selected(
         )
 
         if chat.type not in {"group", "supergroup"} or shared.chat_id >= 0:
-            raise ValueError("فقط گروه یا سوپرگروه تلگرام قابل ثبت است.")
+            raise ValueError("فقط گروه یا سوپرگروه تلگرام رو می‌تونی ثبت کنی.")
         if bot_member.status not in {"administrator", "creator"}:
-            raise PermissionError("ربات باید پیش از انتخاب، در گروه مدیر شده باشد.")
+            raise PermissionError("قبل از انتخاب، ربات باید در گروه مدیر شده باشه.")
         if actor_member.status not in {"administrator", "creator"}:
-            raise PermissionError("فقط مدیر یا مالک همان گروه می‌تواند آن را به کلاس متصل کند.")
+            raise PermissionError("فقط مدیر یا مالک همون گروه می‌تونه اون رو به کلاس وصل کنه.")
 
         class_context = await get_class_with_school(session, int(class_id))
         if class_context is None:
-            raise ValueError("کلاس یا مدرسه دیگر فعال نیست.")
+            raise ValueError("این کلاس یا مدرسه دیگه فعّال نیست.")
         title = chat.title or str(shared.chat_id)
 
         # Create and consume the one-time token internally: no manual copy/paste step.
@@ -534,8 +533,8 @@ async def group_chat_selected(
             origin=origin,
             page=origin_page,
             notice=(
-                f"❌ ثبت گروه انجام نشد: {escape(str(exc))}\n"
-                "دسترسی‌ها را بررسی کنید و از همین پنل دوباره تلاش کنید."
+                f"❌ گروه ثبت نشد: {escape(str(exc))}\n"
+                "دسترسی‌ها رو بررسی کن و از همین پنل دوباره تلاش کن."
             ),
         )
         return
@@ -550,7 +549,7 @@ async def group_chat_selected(
             origin=origin,
             page=origin_page,
             notice=(
-                "⚠️ گروه در سامانه ثبت شد، اما نام کاربری ربات برای ساخت لینک عضویت در دسترس نیست."
+                "⚠️ گروه وصل شد، اما نام کاربری ربات برای ساخت لینک عضویت در دسترس نیست."
             ),
         )
         return
@@ -564,11 +563,11 @@ async def group_chat_selected(
         await message.bot.send_message(
             chat_id=shared.chat_id,
             text=(
-                "✅ <b>ثبت گروه در ClassMate انجام شد</b>\n"
+                "✅ <b>گروه به ClassMate وصل شد</b>\n"
                 f"🏫 کلاس: <b>{class_name}</b>\n"
                 f"👥 گروه: <b>{group_title}</b>\n"
                 f"👤 ثبت‌کننده: <a href=\"tg://user?id={actor.telegram_id}\">{actor_name}</a>\n\n"
-                "از این پس اطلاعیه‌ها و پیام‌های آموزشی این کلاس در همین گروه ارسال می‌شود."
+                "از این به بعد، اطلاعیه‌ها و پیام‌های آموزشی این کلاس در همین گروه ارسال می‌شن."
             ),
             reply_markup=InlineKeyboardMarkup(
                 inline_keyboard=[[
@@ -597,15 +596,15 @@ async def group_chat_selected(
         await session.commit()
 
     confirmation = (
-        "✅ <b>گروه با موفقیت ثبت شد</b>\n"
+        "✅ <b>گروه با موفقیت وصل شد</b>\n"
         f"🏫 کلاس: <b>{class_name}</b>\n"
         f"👥 گروه: <b>{group_title}</b>\n\n"
-        "اتصال به‌صورت خودکار انجام شد و لینک عضویت دانش‌آموزان آماده است."
+        "گروه به‌صورت خودکار وصل شد و لینک عضویت دانش‌آموزها آماده‌ست."
     )
     if not group_notice_sent:
         confirmation += (
-            "\n\n⚠️ اتصال ثبت شده، اما ارسال پیام تأیید داخل گروه ناموفق بود؛ "
-            "دسترسی ارسال پیام ربات را بررسی کنید."
+            "\n\n⚠️ گروه وصل شد، اما پیام تأیید داخل گروه ارسال نشد؛ "
+            "دسترسی ارسال پیام ربات رو بررسی کن."
         )
     confirmation += f"\n\n🔗 <a href=\"{student_url}\">لینک ورود دانش‌آموزان</a>"
 

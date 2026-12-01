@@ -18,15 +18,15 @@ async def cmd_start(message: Message, state: FSMContext, session: AsyncSession) 
         bot_info = await message.bot.get_me()
         bot_url = f"https://t.me/{bot_info.username}" if bot_info.username else None
         await message.answer(
-            "✅ ربات ClassMate در این گروه فعال است.\n\n"
-            "برای اتصال این گروه به کلاس، مدیر کلاس باید در گفت‌وگوی خصوصی ربات وارد بخش «🏫 کلاس‌های من» شود، "
-            "گزینهٔ «ثبت گروه» یا «مدیریت گروه» همان کلاس را باز کند و این گروه را انتخاب کند.\n"
-            "پس از تأیید مجوزهای درخواستی در تلگرام، اتصال گروه به کلاس ثبت می‌شود.",
+            "✅ ClassMate در این گروه فعاله.\n\n"
+            "برای اتصال گروه به کلاس، مدیر کلاس باید در گفت‌وگوی خصوصی ربات وارد «🏫 کلاس‌های من» بشه، "
+            "گزینه «ثبت گروه» یا «مدیریت گروه» رو انتخاب کنه و این گروه رو ثبت کنه.\n"
+            "بعد از تأیید دسترسی‌ها در تلگرام، اتصال گروه انجام می‌شه.",
             reply_markup=(
                 InlineKeyboardMarkup(
                     inline_keyboard=[[
                         InlineKeyboardButton(
-                            text="⚙️ ادامه در گفت‌وگوی خصوصی ربات",
+                            text="⚙️ ادامه در گفت‌وگوی خصوصی",
                             url=bot_url,
                             style="primary",
                         )
@@ -44,7 +44,7 @@ async def cmd_start(message: Message, state: FSMContext, session: AsyncSession) 
     if payload.startswith("join_"):
         join_code = payload.removeprefix("join_").strip().upper()
         if not join_code or len(join_code) > 64 or any(ch.isspace() for ch in join_code):
-            join_response = "لینک عضویت معتبر نیست؛ کد را از مدیر کلاس دوباره دریافت کنید."
+            join_response = "لینک عضویت معتبر نیست. از مدیر کلاس لینک تازه بگیر."
         else:
             joined, response = await _join_with_class_code(
                 message,
@@ -54,20 +54,20 @@ async def cmd_start(message: Message, state: FSMContext, session: AsyncSession) 
             join_response = ("✅ " if joined else "⚠️ ") + response
 
     name = escape(message.from_user.first_name or "")
-    username = escape(f"@{message.from_user.username}" if message.from_user.username else "بدون نام کاربری")
+
     if join_response:
         await message.answer(join_response)
     await message.answer(
-        f"• سلام {name}، به ربات ClassMate خوش آمدید.\n\n"
-        "📚 در این ربات می‌توانید برنامهٔ کلاسی و امور آموزشی خود را پیگیری کنید.\n\n"
-        f"• نام کاربری تلگرام: {username}\n\n"
-        "🪄 برای ادامه، گزینهٔ موردنظر را از پنل زیر انتخاب کنید:",
+        f"👋 سلام {name}!\n\n"
+        "به ClassMate خوش اومدی.\n"
+        "اینجا می‌تونی برنامه کلاس، تکالیف، امتحان‌ها و اطلاعیه‌هات رو یک‌جا دنبال کنی.\n\n"
+        "برای شروع، یکی از گزینه‌ها رو انتخاب کن:",
         # The welcome copy is kept concise and consistent with the ClassMate name.
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[
                 [
                     InlineKeyboardButton(
-                        text="📊 مشاهده وضعیت امروز",
+                        text="📊 وضعیت امروز",
                         callback_data="dashboard:today",
                         style="success",
                     )

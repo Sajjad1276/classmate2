@@ -40,13 +40,13 @@ def more_menu(*, is_owner: bool = False) -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="📢 پیام همگانی", callback_data="broadcast:start", style="primary")]
         )
         rows.append(
-            [InlineKeyboardButton(text="🔔 مدیریت برنامه و یادآوری‌ها", callback_data="owner_reminders:home", style="primary")]
+            [InlineKeyboardButton(text="🔔 برنامه و یادآوری‌ها", callback_data="owner_reminders:home", style="primary")]
         )
         rows.append(
             [InlineKeyboardButton(text="🏫 مدیریت کلاس‌ها", callback_data="owner:classes:0", style="primary")]
         )
     rows.append(
-        [InlineKeyboardButton(text="‹ بازگشت به منوی اصلی", callback_data="ui:home", style="danger")]
+        [InlineKeyboardButton(text="‹ منوی اصلی", callback_data="ui:home", style="danger")]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -67,7 +67,7 @@ def information_menu() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="📚 تکالیف", callback_data="info:homework:menu", style="primary")],
             [InlineKeyboardButton(text="📋 گزارش‌های کلاسی", callback_data="info:reports:menu")],
             [InlineKeyboardButton(text="📣 اطلاعیه‌ها", callback_data="info:announcements:menu")],
-            [InlineKeyboardButton(text="‹ بازگشت به منوی اصلی", callback_data="ui:home", style="danger")],
+            [InlineKeyboardButton(text="‹ منوی اصلی", callback_data="ui:home", style="danger")],
         ]
     )
 

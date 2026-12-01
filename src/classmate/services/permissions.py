@@ -59,9 +59,9 @@ async def activate_student_membership(
         await session.scalar(select(User.id).where(User.id == user_id, User.is_active.is_(True)))
         is None
     ):
-        raise PermissionError("حساب کاربری فعال نیست.")
+        raise PermissionError("حساب کاربری تو فعّال نیست.")
     if await get_class_with_school(session, class_id) is None:
-        raise ValueError("کلاس موردنظر فعال نیست یا در دسترس قرار ندارد.")
+        raise ValueError("این کلاس فعال نیست یا در دسترس تو قرار نداره.")
     membership = await session.scalar(
         select(ClassMembership)
         .where(ClassMembership.class_id == class_id, ClassMembership.user_id == user_id)
@@ -94,13 +94,13 @@ async def connect_group_by_code(
 ) -> ClassGroup:
     """Consume a one-time group link code after validating both admin scopes."""
     if not actor.is_active:
-        raise PermissionError("حساب کاربری فعال نیست.")
+        raise PermissionError("حساب کاربری تو فعّال نیست.")
     if not actor_is_admin:
-        raise PermissionError("فقط مدیر یا مالک گروه می‌تواند آن را متصل کند.")
+        raise PermissionError("فقط مدیر یا مالک گروه می‌تونه گروه رو به کلاس وصل کنه.")
     if not bot_is_admin:
-        raise PermissionError("ربات باید در گروه مدیر باشد تا اتصال امن انجام شود.")
+        raise PermissionError("برای اتصال گروه، اول ربات رو در همون گروه مدیر کن.")
     if chat_id >= 0:
-        raise ValueError("فقط گروه یا سوپرگروه تلگرام قابل اتصال است.")
+        raise ValueError("فقط گروه یا سوپرگروه تلگرام قابل اتصاله.")
 
     normalized_title = " ".join(chat_title.split())
     if not normalized_title:
@@ -122,15 +122,15 @@ async def connect_group_by_code(
         .with_for_update()
     )
     if candidate is None:
-        raise ValueError("کد اتصال معتبر نیست یا مدرسه/کلاس غیرفعال است.")
+        raise ValueError("کد اتصال معتبر نیست یا کلاس و مدرسه غیرفعالن.")
 
     if candidate.group_link_code_expires_at is None:
-        raise ValueError("کد اتصال فاقد تاریخ انقضا است.")
+        raise ValueError("برای این کد اتصال تاریخ انقضا ثبت نشده؛ با مدیر سامانه بررسی کن.")
     expiry = candidate.group_link_code_expires_at
     if expiry.tzinfo is None:
         expiry = expiry.replace(tzinfo=timezone.utc)
     if expiry <= now:
-        raise ValueError("کد اتصال منقضی شده است.")
+        raise ValueError("اعتبار کد اتصال تموم شده.")
 
     school_id = await session.scalar(
         select(AcademicYear.school_id).where(AcademicYear.id == candidate.academic_year_id)
@@ -155,7 +155,7 @@ async def connect_group_by_code(
         )
     )
     if not is_platform_admin and class_manager is None and school_manager is None:
-        raise PermissionError("فقط مدیر همین کلاس یا مدیر مدرسه می‌تواند گروه را متصل کند.")
+        raise PermissionError("فقط مدیر همین کلاس یا مدیر مدرسه می‌تونه گروه رو وصل کنه.")
 
     existing_class_id = await session.scalar(
         select(ClassGroup.id).where(
@@ -164,7 +164,7 @@ async def connect_group_by_code(
         )
     )
     if existing_class_id is not None:
-        raise ValueError("این گروه قبلاً به کلاس دیگری متصل شده است.")
+        raise ValueError("این گروه از قبل به کلاس دیگه‌ای وصله.")
 
     candidate.group_chat_id = chat_id
     candidate.group_chat_title = normalized_title
@@ -179,7 +179,7 @@ _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 def make_code(length: int = 8) -> str:
     if not 4 <= length <= 64:
-        raise ValueError("طول کد باید بین ۴ تا ۶۴ نویسه باشد.")
+        raise ValueError("طول کد باید بین ۴ تا ۶۴ کاراکتر باشه.")
     return "".join(secrets.choice(_CODE_ALPHABET) for _ in range(length))
 
 
@@ -227,10 +227,10 @@ async def issue_class_group_link_code(
     """Issue a one-time code for a class manager to connect a Telegram group."""
     context = await get_class_with_school(session, class_id)
     if context is None:
-        raise ValueError("کلاس یا مدرسهٔ فعال پیدا نشد.")
+        raise ValueError("کلاس یا مدرسه فعال پیدا نشد.")
     class_group = context[0]
     if not await is_class_manager(session, actor, class_id):
-        raise PermissionError("فقط مدیر همین کلاس یا مدیر مدرسه می‌تواند گروه را متصل کند.")
+        raise PermissionError("فقط مدیر همین کلاس یا مدیر مدرسه می‌تونه گروه رو وصل کنه.")
 
     code = make_code(24)
     expires_at = code_expiry(minutes=15)
@@ -296,9 +296,9 @@ async def consume_class_member_join_code(
     """
     normalized_code = code.strip().upper()
     if not normalized_code or len(normalized_code) > 64:
-        raise ValueError("کد ورود کلاس معتبر نیست.")
+        raise ValueError("کد دعوت کلاس معتبر نیست.")
     if not user.is_active:
-        raise PermissionError("حساب کاربری شما غیرفعال است.")
+        raise PermissionError("حساب کاربری تو غیرفعاله.")
 
     code_hash = hash_code(normalized_code)
     class_group = await session.scalar(
@@ -327,7 +327,7 @@ async def consume_class_member_join_code(
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=timezone.utc)
         if expires_at <= datetime.now(timezone.utc):
-            raise ValueError("کد ورود این کلاس منقضی شده است؛ از مدیر کلاس کد تازه بگیرید.")
+            raise ValueError("اعتبار کد دعوت این کلاس تموم شده. کد تازه رو از مدیر کلاس بگیر.")
 
     membership = await session.scalar(
         select(ClassMembership)
@@ -340,10 +340,10 @@ async def consume_class_member_join_code(
     if membership is not None:
         if membership.role != Role.STUDENT:
             raise PermissionError(
-                "این حساب در کلاس نقش مدیریتی دارد؛ برای تغییر نقش با مدیر سامانه تماس بگیرید."
+                "این حساب در این کلاس دسترسی مدیریتی داره. برای تغییر نقش با مدیر سامانه هماهنگ کن."
             )
         if membership.is_active:
-            raise ValueError(f"شما از قبل عضو فعال کلاس «{class_group.name}» هستید.")
+            raise ValueError(f"تو از قبل عضو فعال کلاس «{class_group.name}» هستی.")
         membership.is_active = True
     else:
         session.add(
@@ -369,7 +369,7 @@ async def consume_class_member_invite_code(
     if not normalized_code or len(normalized_code) > 64:
         raise ValueError("کد عضویت معتبر نیست.")
     if not user.is_active:
-        raise PermissionError("حساب کاربری شما غیرفعال است.")
+        raise PermissionError("حساب کاربری تو غیرفعاله.")
 
     invite = await session.scalar(
         select(ClassMemberInviteCode)
@@ -379,19 +379,19 @@ async def consume_class_member_invite_code(
     if invite is None:
         raise ValueError("کد عضویت اختصاصی معتبر نیست.")
     if invite.user_id != user.id:
-        raise PermissionError("این کد برای حساب تلگرام دیگری صادر شده است.")
+        raise PermissionError("این کد برای یک حساب تلگرام دیگه صادر شده.")
     if invite.used_at is not None:
-        raise ValueError("این کد قبلاً استفاده شده است.")
+        raise ValueError("این کد قبلاً استفاده شده و دیگه قابل استفاده نیست.")
     expires_at = invite.expires_at
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     now = datetime.now(timezone.utc)
     if expires_at <= now:
-        raise ValueError("مهلت استفاده از این کد به پایان رسیده است.")
+        raise ValueError("مهلت استفاده از این کد تموم شده.")
 
     class_context = await get_class_with_school(session, invite.class_id)
     if class_context is None:
-        raise ValueError("کلاس یا مدرسه غیرفعال است.")
+        raise ValueError("کلاس یا مدرسه دیگه فعال نیست.")
     class_group = class_context[0]
     membership = await session.scalar(
         select(ClassMembership)
@@ -402,7 +402,7 @@ async def consume_class_member_invite_code(
         .with_for_update()
     )
     if membership is None or membership.role != Role.STUDENT:
-        raise PermissionError("عضویت دانش‌آموز برای این حساب در این کلاس ثبت نشده است.")
+        raise PermissionError("این حساب عضو فعال این کلاس نیست.")
 
     await activate_student_membership(session, invite.class_id, user.id)
     invite.used_at = now

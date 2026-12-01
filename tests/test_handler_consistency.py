@@ -7,7 +7,6 @@ import pytest
 
 from classmate.bot.handlers import setup_routers
 from classmate.bot.handlers.phase1 import toggle_preference
-from classmate.bot.handlers.phase2 import poll_open
 from classmate.bot.keyboards import main_menu
 
 
@@ -30,7 +29,6 @@ def test_every_command_router_is_registered_in_the_root_dispatcher():
         "group-link",
         "onboarding",
         "phase1",
-        "phase2",
         "ui",
         "start",
         "errors",
@@ -56,21 +54,6 @@ async def test_phase_one_private_callback_is_rejected_in_a_group():
     )
 
     await toggle_preference(callback, session=AsyncMock())
-
-    callback.answer.assert_awaited_once()
-    assert callback.answer.await_args.kwargs["show_alert"] is True
-    assert "خصوصی" in callback.answer.await_args.args[0]
-
-
-@pytest.mark.asyncio
-async def test_phase_two_poll_callback_is_rejected_in_a_group():
-    callback = SimpleNamespace(
-        data="p2:poll:123",
-        message=SimpleNamespace(chat=SimpleNamespace(type="group")),
-        answer=AsyncMock(),
-    )
-
-    await poll_open(callback, session=AsyncMock())
 
     callback.answer.assert_awaited_once()
     assert callback.answer.await_args.kwargs["show_alert"] is True
@@ -275,23 +258,3 @@ async def test_regular_student_cannot_open_manager_only_new_record_menu(world):
 
     message.answer.assert_awaited_once()
     assert "فقط برای مدیر کلاس" in message.answer.await_args.args[0]
-
-
-@pytest.mark.skip(reason="poll_question FSM handler not implemented in phase2.py yet")
-@pytest.mark.asyncio
-async def test_phase_two_private_fsm_is_cleared_if_used_in_a_group():
-    from classmate.bot.handlers.phase2 import poll_question
-
-    message = SimpleNamespace(
-        chat=SimpleNamespace(type="supergroup"),
-        text="سؤال ناخواسته",
-        answer=AsyncMock(),
-    )
-    state = AsyncMock()
-
-    await poll_question(message, state, AsyncMock())
-
-    state.clear.assert_awaited_once()
-    state.update_data.assert_not_awaited()
-    state.set_state.assert_not_awaited()
-    assert "خصوصی" in message.answer.await_args.args[0]

@@ -86,8 +86,8 @@ class StartOnlyCommandMiddleware(BaseMiddleware):
                 answer = getattr(event, "answer", None)
                 if answer is not None:
                     await answer(
-                        "برای استفاده از امکانات ClassMate از دکمه‌های پنل استفاده کنید؛ "
-                        "فقط دستور /start فعال است."
+                        "برای کار با ClassMate از دکمه‌های پنل استفاده کن. "
+                        "فقط دستور /start فعاله."
                     )
                 return None
         return await handler(event, data)
