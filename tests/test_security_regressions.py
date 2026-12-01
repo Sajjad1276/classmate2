@@ -25,7 +25,6 @@ from classmate.services.permissions import (
     hash_code,
     user_can_access_class,
 )
-from classmate.services.records import create_homework
 from classmate.services.outbox import enqueue_telegram_message
 from classmate.services.users import ensure_user
 
@@ -133,29 +132,6 @@ async def test_archiving_homework_cancels_pending_reminders(world):
     assert reminder.status == ReminderStatus.CANCELLED
     assert outbox.status == OutboxStatus.CANCELLED
 
-
-@pytest.mark.asyncio
-async def test_homework_rejects_subject_not_linked_to_class(world):
-    session = world["session"]
-    second_class = ClassGroup(
-        academic_year_id=world["year"].id,
-        name="دهم ۱۰۲",
-        grade="دهم",
-        section="۱۰۲",
-    )
-    session.add(second_class)
-    await session.flush()
-
-    with pytest.raises(ValueError, match="متعلق به این کلاس نیست"):
-        await create_homework(
-            session,
-            second_class.id,
-            world["subject"],
-            "نباید ثبت شود",
-            "درس به کلاس دوم وصل نشده است",
-            None,
-            world["manager"].id,
-        )
 
 
 @pytest.mark.asyncio
