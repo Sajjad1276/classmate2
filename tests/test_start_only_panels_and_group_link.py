@@ -394,7 +394,7 @@ def test_main_menu_is_compact_and_owner_tools_are_grouped_in_more():
     ]
     assert main_labels == [
         "📊 وضعیت امروز",
-        "📚 بخش آموزشی",
+        "🎬 ویدیو تدریس",
         "🏫 کلاس‌های من",
         "🔑 ورود با کد دعوت",
         "🧰 امکانات بیشتر",
@@ -565,7 +565,7 @@ async def test_cancel_group_picker_restores_only_previous_inline_panel(world):
 
 
 def test_inline_menus_use_one_full_width_button_per_row_and_owner_tools_remain_accessible():
-    from classmate.bot.keyboards import class_picker, information_menu, main_menu, more_menu
+    from classmate.bot.keyboards import class_picker, main_menu, more_menu
     from classmate.bot.handlers.phase1 import dashboard_kb
 
     main_rows = main_menu(is_owner=True).keyboard
@@ -573,7 +573,6 @@ def test_inline_menus_use_one_full_width_button_per_row_and_owner_tools_remain_a
 
     inline_menus = {
         "more": more_menu(is_owner=True).inline_keyboard,
-        "education": information_menu().inline_keyboard,
         "dashboard": dashboard_kb().inline_keyboard,
         "class_picker": class_picker(
             [(1, "دهم", "مدرسه"), (2, "یازدهم", "مدرسه")],
