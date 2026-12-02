@@ -497,3 +497,102 @@ class ProcessedUpdate(Base):
     processed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class VideoCourse(TimestampMixin, Base):
+    """Published teaching course metadata; video bytes stay in Telegram storage."""
+
+    __tablename__ = "video_courses"
+    __table_args__ = (
+        Index("ix_video_courses_published_active", "is_published", "is_active"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    subject_id: Mapped[int | None] = mapped_column(
+        ForeignKey("subjects.id", ondelete="SET NULL")
+    )
+    grade: Mapped[str | None] = mapped_column(String(32))
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class VideoCourseClass(TimestampMixin, Base):
+    """Classes allowed to view a course."""
+
+    __tablename__ = "video_course_classes"
+    __table_args__ = (
+        UniqueConstraint("course_id", "class_id", name="uq_video_course_class"),
+        Index("ix_video_course_classes_course_id", "course_id"),
+        Index("ix_video_course_classes_class_id", "class_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(
+        ForeignKey("video_courses.id", ondelete="CASCADE"), nullable=False
+    )
+    class_id: Mapped[int] = mapped_column(
+        ForeignKey("classes.id", ondelete="CASCADE"), nullable=False
+    )
+
+
+class VideoSession(TimestampMixin, Base):
+    """An ordered lesson referencing a Telegram channel message."""
+
+    __tablename__ = "video_sessions"
+    __table_args__ = (
+        UniqueConstraint("course_id", "sequence", name="uq_video_session_course_sequence"),
+        UniqueConstraint(
+            "storage_chat_id", "storage_message_id", name="uq_video_session_storage_message"
+        ),
+        CheckConstraint(
+            "duration_seconds IS NULL OR duration_seconds > 0",
+            name="ck_video_session_duration_positive",
+        ),
+        Index("ix_video_sessions_course_id", "course_id"),
+        Index(
+            "ix_video_sessions_course_published_sequence",
+            "course_id",
+            "is_published",
+            "sequence",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(
+        ForeignKey("video_courses.id", ondelete="CASCADE"), nullable=False
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    storage_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    storage_message_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class VideoProgress(TimestampMixin, Base):
+    """Explicit completion progress; Bot API does not expose playback position."""
+
+    __tablename__ = "video_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "session_id", name="uq_video_progress_user_session"),
+        Index("ix_video_progress_user_id", "user_id"),
+        Index("ix_video_progress_session_id", "session_id"),
+        Index("ix_video_progress_user_completed", "user_id", "completed_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("video_sessions.id", ondelete="CASCADE"), nullable=False
+    )
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
