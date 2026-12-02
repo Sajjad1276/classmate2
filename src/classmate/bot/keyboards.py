@@ -13,7 +13,7 @@ def main_menu(*, is_owner: bool = False) -> ReplyKeyboardMarkup:
     keyboard = [
         [
             KeyboardButton(text="📊 وضعیت امروز", style="primary"),
-            KeyboardButton(text="📚 بخش آموزشی", style="primary"),
+            KeyboardButton(text="🎬 ویدیو تدریس", style="primary"),
         ],
         [KeyboardButton(text="🏫 کلاس‌های من")],
         [KeyboardButton(text="🔑 ورود با کد دعوت", style="success")],
@@ -56,26 +56,6 @@ def cancel_kb(*, selective: bool = False) -> ReplyKeyboardMarkup:
         resize_keyboard=True,
         selective=selective,
     )
-
-
-def information_menu() -> InlineKeyboardMarkup:
-    """Inline entry points for the read-only class information areas."""
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="📅 تقویم کلاس", callback_data="info:calendar:menu", style="primary")],
-            [InlineKeyboardButton(text="📝 امتحانات", callback_data="info:exams:menu", style="primary")],
-            [InlineKeyboardButton(text="📚 تکالیف", callback_data="info:homework:menu", style="primary")],
-            [InlineKeyboardButton(text="📋 گزارش‌های کلاسی", callback_data="info:reports:menu")],
-            [InlineKeyboardButton(text="📣 اطلاعیه‌ها", callback_data="info:announcements:menu")],
-            [InlineKeyboardButton(text="‹ منوی اصلی", callback_data="ui:home", style="danger")],
-        ]
-    )
-
-
-# Compatibility name for code that still imports the old helper. Its contents
-# are now strictly information-oriented and contain no learning-management UI.
-def education_menu() -> InlineKeyboardMarkup:
-    return information_menu()
 
 
 def education_result_kb(back_callback: str | None = None) -> InlineKeyboardMarkup:
