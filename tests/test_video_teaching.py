@@ -62,6 +62,8 @@ async def test_session_is_copied_from_storage_channel_and_progress_is_recorded(w
     course, lesson = await _seed_video(world)
     student = world["student"]
     bot = SimpleNamespace(
+        get_me=AsyncMock(return_value=SimpleNamespace(id=990001)),
+        get_chat_member=AsyncMock(return_value=SimpleNamespace(status="administrator")),
         copy_message=AsyncMock(return_value=SimpleNamespace(message_id=999)),
         send_message=AsyncMock(),
     )
@@ -94,6 +96,38 @@ async def test_session_is_copied_from_storage_channel_and_progress_is_recorded(w
     assert progress.last_sent_at is not None
     assert progress.completed_at is None
     bot.send_message.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_session_copy_shows_actionable_error_when_student_bot_is_not_channel_admin(world):
+    course, lesson = await _seed_video(world)
+    student = world["student"]
+    bot = SimpleNamespace(
+        get_me=AsyncMock(return_value=SimpleNamespace(id=990001)),
+        get_chat_member=AsyncMock(return_value=SimpleNamespace(status="left")),
+        copy_message=AsyncMock(),
+    )
+    callback = SimpleNamespace(
+        data=f"v:s:{world['class'].id}:{course.id}:{lesson.id}:0:0:h",
+        message=SimpleNamespace(
+            chat=SimpleNamespace(type="private", id=student.telegram_id),
+            edit_text=AsyncMock(),
+            delete=AsyncMock(),
+        ),
+        from_user=_telegram_user(student),
+        bot=bot,
+        answer=AsyncMock(),
+    )
+
+    await open_video_session(callback, world["session"])
+
+    bot.get_chat_member.assert_awaited_once_with(lesson.storage_chat_id, 990001)
+    bot.copy_message.assert_not_awaited()
+    callback.message.edit_text.assert_awaited_once()
+    rendered = callback.message.edit_text.await_args.args[0]
+    assert "VIDEO_STORAGE_ACCESS" in rendered
+    assert "ادمین" in rendered
+    callback.answer.assert_awaited_once()
 
 
 @pytest.mark.asyncio
