@@ -591,7 +591,12 @@ async def video_course_detail(callback: CallbackQuery, session: AsyncSession) ->
     await callback.answer()
 
 
-async def _check_storage_access(callback: CallbackQuery, lesson: VideoSession) -> bool:
+async def _check_storage_access(
+    callback: CallbackQuery,
+    lesson: VideoSession,
+    *,
+    back_callback: str,
+) -> bool:
     """Fail early with an actionable message if the learner bot cannot read the private channel."""
     try:
         bot_user = await callback.bot.get_me()
@@ -607,7 +612,7 @@ async def _check_storage_access(callback: CallbackQuery, lesson: VideoSession) -
             "و دسترسی ادمین آن را فعال کند. "
             "کد خطا: <code>VIDEO_STORAGE_ACCESS</code>.",
             parse_mode="HTML",
-            reply_markup=_markup([_back("‹ بازگشت به جلسات", "v:c:0:0:0:h")]),
+            reply_markup=_markup([_back("‹ بازگشت به جلسات", back_callback)]),
         )
         await callback.answer("ربات دانش‌آموزی به کانال مخزن دسترسی ندارد.", show_alert=True)
         return False
@@ -652,7 +657,11 @@ async def open_video_session(callback: CallbackQuery, session: AsyncSession) -> 
         return
     course, lesson = authorized
 
-    if not await _check_storage_access(callback, lesson):
+    back = (
+        f"v:c:{class_id}:{course_id}:{course_page}:"
+        f"{back_code}:{session_page}"
+    )
+    if not await _check_storage_access(callback, lesson, back_callback=back):
         return
 
     try:
