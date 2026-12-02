@@ -21,6 +21,7 @@ from classmate.db.models import (
     ClassGroup,
     ClassMembership,
     School,
+    Subject,
     User,
     VideoCourse,
     VideoCourseClass,
@@ -348,6 +349,12 @@ async def _render_course(
         )
         return
 
+    subject_name = None
+    if course.subject_id is not None:
+        subject_name = await session.scalar(
+            select(Subject.name).where(Subject.id == course.subject_id)
+        )
+
     session_filter = (
         VideoSession.course_id == course_id,
         VideoSession.is_published.is_(True),
@@ -452,7 +459,9 @@ async def _render_course(
     body = (
         f"🎬 <b>{escape(course.title)}</b>\n\n"
         f"{escape(course.description or 'توضیحی برای این دوره ثبت نشده.')}\n\n"
-        f"📚 تعداد جلسات: <b>{total}</b>\n"
+        + (f"📘 درس: <b>{escape(subject_name)}</b>\n" if subject_name else "")
+        + (f"🎓 پایه: <b>{escape(course.grade)}</b>\n" if course.grade else "")
+        + f"📚 تعداد جلسات: <b>{total}</b>\n"
         f"⏱ مجموع زمان: <b>{_duration(int(total_duration) if total_duration else None)}</b>\n"
         f"📈 پیشرفت تو: <b>{completed}/{total}</b> جلسه تکمیل‌شده"
     )
@@ -688,7 +697,8 @@ async def open_video_session(callback: CallbackQuery, session: AsyncSession) -> 
         text=(
             f"🎬 ویدیوی <b>{escape(lesson.title)}</b> از دوره "
             f"<b>{escape(course.title)}</b> ارسال شد.\n\n"
-            "پس از مشاهده کامل، دکمه «تکمیل این جلسه» رو بزن تا پیشرفتت ثبت بشه."
+            + (f"{escape(lesson.description)}\n\n" if lesson.description else "")
+            + "پس از مشاهده کامل، دکمه «تکمیل این جلسه» رو بزن تا پیشرفتت ثبت بشه."
         ),
         reply_markup=_markup(controls),
         parse_mode="HTML",
