@@ -204,10 +204,10 @@ def test_dashboard_and_class_picker_back_to_main_menu():
     ]
     assert any(button.callback_data == "ui:home" for button in empty_buttons)
 
-    picker = class_picker([(7, "دهم", "مدرسه")], action="homework", back_callback="ui:home")
+    picker = class_picker([(7, "دهم", "مدرسه")], action="prefs", back_callback="ui:home")
     picker_buttons = [button for row in picker.inline_keyboard for button in row]
     assert any(button.callback_data == "ui:home" for button in picker_buttons)
-    assert any(button.callback_data == "pick:homework:7:main_menu" for button in picker_buttons)
+    assert any(button.callback_data == "pick:prefs:7:main_menu" for button in picker_buttons)
 
 
 @pytest.mark.asyncio
@@ -576,7 +576,7 @@ def test_inline_menus_use_one_full_width_button_per_row_and_owner_tools_remain_a
         "dashboard": dashboard_kb().inline_keyboard,
         "class_picker": class_picker(
             [(1, "دهم", "مدرسه"), (2, "یازدهم", "مدرسه")],
-            action="calendar",
+            action="prefs",
             back_callback="ui:home",
             page=0,
             page_size=1,
