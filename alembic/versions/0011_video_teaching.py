@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0011_video_teaching"
-down_revision: Union[str, None] = "0010_owner_managed_reminders"
+down_revision: Union[str, None] = "0011_reminder_message_template"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
