@@ -1,5 +1,5 @@
 from aiogram import Router
-from classmate.bot.handlers import broadcast, errors, groups, onboarding, owner_reminders, phase1, start, ui
+from classmate.bot.handlers import broadcast, errors, groups, onboarding, owner_reminders, phase1, start, ui, videos
 
 
 def setup_routers() -> Router:
@@ -11,6 +11,7 @@ def setup_routers() -> Router:
         onboarding.router,
         phase1.router,
         ui.router,
+        videos.router,
         start.router,
         errors.router,
     ):

@@ -2,9 +2,7 @@
 
 import asyncio
 import logging
-from datetime import datetime
 from html import escape
-from zoneinfo import ZoneInfo
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
@@ -18,8 +16,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from classmate.bot.keyboards import (
     cancel_kb,
-    class_picker,
-    information_menu,
     education_result_kb,
     main_menu,
     more_menu,
@@ -30,13 +26,9 @@ from classmate.db.models import (
     ClassGroup,
     ClassMembership,
     School,
-    Subject,
-    TimetableEntry,
     User,
 )
-from classmate.domain.dates import jalali_date, jalali_datetime
 from classmate.services.permissions import get_class_with_school, is_class_manager, user_can_access_class
-from classmate.services.records import list_exams, list_homework, list_reports
 from classmate.services.users import ensure_user
 
 router = Router(name="ui")
@@ -96,101 +88,6 @@ async def classes_for_user(session: AsyncSession, user: User) -> list[tuple[int,
 
 async def menu_for(session: AsyncSession, user: User):
     return main_menu(is_owner=bool(user.is_platform_admin))
-
-
-async def ask_class(
-    message: Message,
-    session: AsyncSession,
-    action: str,
-    user: User,
-    *,
-    back_callback: str | None = None,
-) -> None:
-    classes = await classes_for_user(session, user)
-    if not classes:
-        await message.answer("هنوز عضو هیچ کلاسی نیستی. برای شروع، با کد دعوت وارد کلاست شو.")
-        return
-    if len(classes) == 1:
-        await run_view(message, session, action, classes[0][0], user, back_callback=back_callback)
-        return
-    await render_panel(
-        message,
-        "🏫 کلاسی که می‌خوای ببینی رو انتخاب کن:",
-        class_picker(classes, action=action, back_callback=back_callback),
-    )
-
-
-async def _result(target: Message, text: str, back_callback: str | None = None) -> None:
-    await render_panel(target, text, education_result_kb(back_callback))
-
-
-async def run_view(
-    target: Message,
-    session: AsyncSession,
-    action: str,
-    class_id: int,
-    user: User,
-    *,
-    back_callback: str | None = None,
-) -> None:
-    if not await user_can_access_class(session, user, class_id):
-        await _result(target, "دسترسی این کلاس برای حساب تو فعّال نیست.", back_callback)
-        return
-    ctx = await get_class_with_school(session, class_id)
-    if ctx is None:
-        await _result(target, "این کلاس پیدا نشد یا دیگه فعال نیست.", back_callback)
-        return
-    cls, _, school = ctx
-    today = datetime.now(ZoneInfo(school.timezone)).date()
-    if action == "homework":
-        rows = await list_homework(session, class_id)
-        text = f"📚 <b>تکالیف — {escape(cls.name)}</b>" + (
-            "\n"
-            + "\n".join(
-                f"• <b>{escape(s.name)}</b> — {escape(h.title)}\n  {escape(h.description)}\n  موعد: {jalali_date(h.due_on)}"
-                for h, s in rows
-            )
-            if rows
-            else "\nفعلاً تکلیف تأییدشده‌ای برای نمایش نداریم."
-        )
-    elif action == "exams":
-        rows = await list_exams(session, class_id)
-        text = f"📝 <b>امتحانات — {escape(cls.name)}</b>" + (
-            "\n"
-            + "\n".join(
-                f"• <b>{escape(s.name)}</b> — {escape(e.title)}\n  {escape(e.scope or '—')}\n  {jalali_datetime(e.scheduled_at, school.timezone)}"
-                for e, s in rows
-            )
-            if rows
-            else "\nفعلاً امتحانی برای نمایش وجود نداره."
-        )
-    elif action == "today":
-        rows = await list_reports(session, class_id, today)
-        text = f"📋 <b>گزارش‌های امروز — {escape(cls.name)}</b>" + (
-            "\n" + "\n".join(f"• {escape(r.title or 'گزارش')}\n{escape(r.body)}" for r in rows)
-            if rows
-            else "\nبرای امروز گزارشی ثبت نشده."
-        )
-    elif action == "week":
-        rows = (
-            await session.execute(
-                select(TimetableEntry, Subject)
-                .join(Subject, TimetableEntry.subject_id == Subject.id)
-                .where(TimetableEntry.class_id == class_id)
-                .order_by(TimetableEntry.weekday, TimetableEntry.period)
-            )
-        ).all()
-        text = f"📅 <b>برنامه — {escape(cls.name)}</b>" + (
-            "\n"
-            + "\n".join(
-                f"{WEEKDAYS[e.weekday]} · زنگ {e.period}: {escape(s.name)}" for e, s in rows
-            )
-            if rows
-            else "\nبرنامه کلاسی هنوز ثبت نشده."
-        )
-    else:
-        return
-    await _result(target, text, back_callback)
 
 
 @router.message(F.text.in_({"❌ انصراف"}))
@@ -403,89 +300,6 @@ async def owner_class_detail(callback: CallbackQuery, session: AsyncSession) -> 
     )
 
 
-@router.message(F.text.in_({"📅 تقویم کلاس", "تقویم کلاس"}))
-async def btn_calendar(message: Message, session: AsyncSession) -> None:
-    if message.chat.type != "private":
-        return
-    user = await get_user(session, message.from_user, private=True)
-    await _open_calendar(message, session, user, back_callback="ui:home")
-
-
-@router.message(F.text.in_({"📝 امتحانات", "امتحانات"}))
-async def btn_exams(message: Message, session: AsyncSession) -> None:
-    if message.chat.type == "private":
-        await ask_class(
-            message,
-            session,
-            "exams",
-            await get_user(session, message.from_user, private=True),
-            back_callback="ui:home",
-        )
-
-
-@router.message(F.text.in_({"📚 تکالیف", "تکالیف"}))
-async def btn_homework(message: Message, session: AsyncSession) -> None:
-    if message.chat.type == "private":
-        await ask_class(
-            message,
-            session,
-            "homework",
-            await get_user(session, message.from_user, private=True),
-            back_callback="ui:home",
-        )
-
-
-@router.message(F.text.in_({"📋 گزارش‌های کلاسی", "گزارش‌های کلاسی"}))
-async def btn_reports(message: Message, session: AsyncSession) -> None:
-    if message.chat.type == "private":
-        await ask_class(
-            message,
-            session,
-            "today",
-            await get_user(session, message.from_user, private=True),
-            back_callback="ui:home",
-        )
-
-
-async def _open_calendar(
-    message: Message,
-    session: AsyncSession,
-    user: User,
-    *,
-    back_callback: str | None = None,
-) -> None:
-    classes = await classes_for_user(session, user)
-    if not classes:
-        await message.answer("برای دیدن تقویم، اول با کد دعوت وارد کلاست شو.")
-    elif len(classes) == 1:
-        from classmate.bot.handlers.phase1 import _render_calendar
-
-        await _render_calendar(
-            message,
-            session,
-            classes[0][0],
-            classes[0][1],
-            back_callback=back_callback,
-        )
-    else:
-        await render_panel(
-            message,
-            "🏫 کلاسی که می‌خوای تقویمش رو ببینی انتخاب کن:",
-            class_picker(classes, action="calendar", back_callback=back_callback),
-        )
-
-
-@router.message(F.text.in_({"📚 بخش آموزشی", "بخش آموزشی"}))
-async def btn_education_menu(message: Message) -> None:
-    if message.chat.type != "private":
-        return
-    await render_panel(
-        message,
-        "📚 <b>بخش آموزشی</b>\n\nدرس‌ها و اطلاعات آموزشی کلاست رو از اینجا دنبال کن. یکی از بخش‌ها رو انتخاب کن:",
-        information_menu(),
-    )
-
-
 def _more_menu_text(*, is_owner: bool) -> str:
     if is_owner:
         return (
@@ -537,7 +351,7 @@ async def cb_more_information(callback: CallbackQuery) -> None:
         text = (
             "❓ <b>راهنمای ClassMate</b>\n\n"
             "برای دیدن برنامه و کارهای پیش‌رو، «📊 وضعیت امروز» رو باز کن.\n"
-            "از «📚 بخش آموزشی» تقویم، امتحان‌ها، تکالیف و اطلاعیه‌ها رو دنبال کن.\n"
+            "برای دیدن دوره‌ها و جلسات آموزشی، «🎬 ویدیو تدریس» رو باز کن.\n"
             "برای دیدن کلاس‌هات یا عضویت در کلاس جدید، از «🏫 کلاس‌های من» و «🔑 ورود با کد دعوت» استفاده کن."
         )
     else:
@@ -563,7 +377,7 @@ async def btn_join(message: Message, state: FSMContext) -> None:
 async def btn_help(message: Message, session: AsyncSession) -> None:
     await message.answer(
         "<b>راهنمای ClassMate</b>\n\n"
-        "با کد دعوت وارد کلاست شو. بعد از عضویت، برنامه، تکالیف، امتحان‌ها و اطلاعیه‌ها رو از پنل دنبال کن.\n\n"
+        "با کد دعوت وارد کلاست شو. برای مشاهده دوره‌ها و جلسات آموزشی، «🎬 ویدیو تدریس» رو باز کن.\n\n"
         "برای گزارش مشکل یا ثبت پیشنهاد، از طریق آیدی زیر با پشتیبانی در ارتباط باش:\n"
         "🗣️ @Mizanup",
         reply_markup=await menu_for(
@@ -598,128 +412,34 @@ async def cb_home(callback: CallbackQuery, state: FSMContext, session: AsyncSess
     await callback.answer()
 
 
-@router.callback_query(F.data == "ui:back")
-async def cb_back(callback: CallbackQuery, session: AsyncSession) -> None:
-    """Return to the information panel without exposing a main-menu button."""
-    if callback.message is None:
-        return
-    await delete_panel(callback.message)
-    await callback.message.answer("📚 <b>بخش آموزشی</b>", reply_markup=information_menu())
-    await callback.answer()
-
-
-@router.callback_query(F.data.startswith("edu:notice:"))
-async def cb_education_notice(callback: CallbackQuery) -> None:
-    await callback.answer(
-        "این بخش هنوز فعال نشده. وقتی آماده بشه، از همین‌جا در دسترست قرار می‌گیره.",
-        show_alert=True,
-    )
-
-
-@router.callback_query(F.data.startswith("info:"))
-async def cb_information(callback: CallbackQuery, session: AsyncSession) -> None:
-    """Open read-only class information panels from inline buttons."""
-    if callback.message is None or callback.message.chat.type != "private":
-        await callback.answer("این بخش رو فقط از گفت‌وگوی خصوصی ربات باز کن.", show_alert=True)
-        return
-    _, action, *context = callback.data.split(":")
-    parent = context[0] if context else None
-    back_callback = {
-        "dashboard": "dashboard:today",
-        "menu": "info:menu",
-    }.get(parent)
-    user = await get_user(session, callback.from_user, private=True)
-    if action == "menu":
-        await delete_panel(callback.message)
-        await callback.message.answer("📚 <b>بخش آموزشی</b>", reply_markup=information_menu())
-    elif action == "calendar":
-        await delete_panel(callback.message)
-        await _open_calendar(callback.message, session, user, back_callback=back_callback)
-    elif action in {"exams", "homework", "reports"}:
-        await delete_panel(callback.message)
-        await ask_class(
-            callback.message,
-            session,
-            "today" if action == "reports" else action,
-            user,
-            back_callback=back_callback,
-        )
-    elif action == "announcements":
-        from classmate.bot.handlers.phase1 import announcements
-
-        await delete_panel(callback.message)
-        await announcements(callback.message, session, back_callback=back_callback)
-    await callback.answer()
-
-
-@router.callback_query(F.data == "info:menu")
-async def cb_information_menu(callback: CallbackQuery) -> None:
-    if callback.message is None:
-        return
-    await delete_panel(callback.message)
-    await callback.message.answer("📚 <b>بخش آموزشی</b>", reply_markup=information_menu())
-    await callback.answer()
-
-
-@router.callback_query(F.data.startswith("menu:"))
-async def cb_menu(callback: CallbackQuery, session: AsyncSession) -> None:
-    if callback.message is None:
-        return
-    action = callback.data.split(":", 1)[1]
-    if action == "education":
-        await render_panel(callback.message, "📚 <b>بخش آموزشی</b>", information_menu())
-    elif action in {"homework", "exams", "week", "today"}:
-        await ask_class(
-            callback.message,
-            session,
-            action,
-            await get_user(session, callback.from_user, private=True),
-            back_callback="ui:home",
-        )
-    else:
-        await callback.answer("این گزینه دیگه در دسترس نیست.", show_alert=True)
-        return
-    await callback.answer()
-
-
 @router.callback_query(F.data.startswith("pick:"))
 async def cb_pick(callback: CallbackQuery, session: AsyncSession) -> None:
-    if callback.message is None:
+    """The generic class picker is retained only for notification preferences."""
+    if callback.message is None or callback.message.chat.type != "private":
+        await callback.answer("این گزینه رو فقط از گفت‌وگوی خصوصی ربات باز کن.", show_alert=True)
         return
-    parts = callback.data.split(":")
-    _, action, id_s, *back_parts = parts
+    parts = (callback.data or "").split(":")
+    if len(parts) < 3 or parts[1] != "prefs":
+        await callback.answer("این گزینه دیگه در دسترس نیست.", show_alert=True)
+        return
+    back_parts = parts[3:]
     back_callback = {
         "dashboard": "dashboard:today",
-        "info_menu": "info:menu",
         "p1_dashboard": "p1:dashboard",
         "main_menu": "ui:home",
         "more_menu": "ui:more",
     }.get(back_parts[0] if back_parts else None)
     user = await get_user(session, callback.from_user, private=True)
-    await delete_panel(callback.message)
-    if action == "prefs":
-        from classmate.bot.handlers.phase1 import _render_preferences
+    class_id = int(parts[2])
+    context = await get_class_with_school(session, class_id)
+    if context is None or not await user_can_access_class(session, user, class_id):
+        await callback.answer("دسترسی این کلاس برای حساب تو فعّال نیست.", show_alert=True)
+        return
+    from classmate.bot.handlers.phase1 import _render_preferences
 
-        class_id = int(id_s)
-        context = await get_class_with_school(session, class_id)
-        if context is None or not await user_can_access_class(session, user, class_id):
-            await _result(callback.message, "دسترسی این کلاس برای حساب تو فعّال نیست.", back_callback)
-        else:
-            await _render_preferences(
-                callback.message,
-                session,
-                user,
-                class_id,
-                context[0].name,
-                back_callback=back_callback or "ui:home",
-            )
-    else:
-        await run_view(
-            callback.message,
-            session,
-            action,
-            int(id_s),
-            user,
-            back_callback=back_callback,
-        )
+    await delete_panel(callback.message)
+    await _render_preferences(
+        callback.message, session, user, class_id, context[0].name,
+        back_callback=back_callback or "ui:home",
+    )
     await callback.answer()

@@ -56,22 +56,14 @@ async def _require_private_message(message: Message, state: FSMContext) -> bool:
 
 def dashboard_kb(back_callback: str | None = "ui:home") -> InlineKeyboardMarkup:
     rows = [
-        [
-            InlineKeyboardButton(
-                text="📅 تقویم کلاس", callback_data="info:calendar:dashboard", style="primary"
-            )
-        ],
-        [InlineKeyboardButton(text="📝 امتحانات", callback_data="info:exams:dashboard", style="primary")],
-        [InlineKeyboardButton(text="📚 تکالیف", callback_data="info:homework:dashboard", style="primary")],
-        [InlineKeyboardButton(text="📋 گزارش‌های کلاسی", callback_data="info:reports:dashboard")],
-        [InlineKeyboardButton(text="📣 اطلاعیه‌ها", callback_data="info:announcements:dashboard")],
-        [InlineKeyboardButton(text="🔔 تنظیم اعلان‌ها", callback_data="p1:preferences")],
+        [InlineKeyboardButton(text="🔔 تنظیم اعلان‌ها", callback_data="p1:preferences", style="primary")]
     ]
     if back_callback is not None:
         rows.append(
             [InlineKeyboardButton(text="‹ بازگشت", callback_data=back_callback, style="danger")]
         )
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
 
 def dashboard_empty_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(

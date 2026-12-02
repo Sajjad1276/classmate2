@@ -30,6 +30,7 @@ def test_every_command_router_is_registered_in_the_root_dispatcher():
         "onboarding",
         "phase1",
         "ui",
+        "videos",
         "start",
         "errors",
     }.issubset(registered)
