@@ -9,18 +9,14 @@ from aiogram.types import (
 
 
 def main_menu(*, is_owner: bool = False) -> ReplyKeyboardMarkup:
-    """Keep only the four primary entry points on the persistent keyboard."""
-    join_row = [KeyboardButton(text="🔑 ورود با کد دعوت", style="success")]
-    if is_owner:
-        join_row.append(KeyboardButton(text="🔴 مدیریت", style="danger"))
-
+    """Keep the persistent keyboard focused on the learner's main destinations."""
     keyboard = [
         [
             KeyboardButton(text="📊 وضعیت امروز", style="primary"),
             KeyboardButton(text="📚 بخش آموزشی", style="primary"),
         ],
         [KeyboardButton(text="🏫 کلاس‌های من")],
-        join_row,
+        [KeyboardButton(text="🔑 ورود با کد دعوت", style="success")],
         [KeyboardButton(text="🧰 امکانات بیشتر")],
     ]
     return ReplyKeyboardMarkup(
@@ -32,21 +28,23 @@ def main_menu(*, is_owner: bool = False) -> ReplyKeyboardMarkup:
 
 def more_menu(*, is_owner: bool = False) -> InlineKeyboardMarkup:
     """Secondary learner tools and owner-only operations."""
-    rows = [
-        [InlineKeyboardButton(text="🔔 تنظیم اعلان‌ها", callback_data="p1:preferences:more")],
-        [InlineKeyboardButton(text="❓ راهنما", callback_data="more:help")],
-        [InlineKeyboardButton(text="🆘 پشتیبانی", callback_data="more:support")],
-    ]
+    rows = []
     if is_owner:
-        rows.append(
-            [InlineKeyboardButton(text="📢 پیام همگانی", callback_data="broadcast:start", style="primary")]
+        # Keep operational tools together at the top of the owner's panel.
+        rows.extend(
+            [
+                [InlineKeyboardButton(text="🏫 مدیریت کلاس‌ها", callback_data="owner:classes:0", style="primary")],
+                [InlineKeyboardButton(text="🔔 برنامه و یادآوری‌ها", callback_data="owner_reminders:home", style="primary")],
+                [InlineKeyboardButton(text="📢 پیام همگانی", callback_data="broadcast:start", style="primary")],
+            ]
         )
-        rows.append(
-            [InlineKeyboardButton(text="🔔 برنامه و یادآوری‌ها", callback_data="owner_reminders:home", style="primary")]
-        )
-        rows.append(
-            [InlineKeyboardButton(text="🏫 مدیریت کلاس‌ها", callback_data="owner:classes:0", style="primary")]
-        )
+    rows.extend(
+        [
+            [InlineKeyboardButton(text="🔔 تنظیم اعلان‌ها", callback_data="p1:preferences:more")],
+            [InlineKeyboardButton(text="❓ راهنما", callback_data="more:help")],
+            [InlineKeyboardButton(text="🆘 پشتیبانی", callback_data="more:support")],
+        ]
+    )
     rows.append(
         [InlineKeyboardButton(text="‹ منوی اصلی", callback_data="ui:home", style="danger")]
     )

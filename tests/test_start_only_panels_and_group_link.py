@@ -384,7 +384,7 @@ async def test_group_picker_exposes_cancel_and_requires_admin_membership(world):
 
 
 
-def test_main_menu_is_compact_and_owner_management_is_primary():
+def test_main_menu_is_compact_and_owner_tools_are_grouped_in_more():
     from classmate.bot.keyboards import main_menu, more_menu
 
     main_labels = [
@@ -397,11 +397,10 @@ def test_main_menu_is_compact_and_owner_management_is_primary():
         "📚 بخش آموزشی",
         "🏫 کلاس‌های من",
         "🔑 ورود با کد دعوت",
-        "🔴 مدیریت",
         "🧰 امکانات بیشتر",
     ]
     assert "🔔 تنظیم اعلان‌ها" not in main_labels
-    assert "🔴 مدیریت" in main_labels
+    assert "🔴 مدیریت" not in main_labels
     assert "⚙️ مدیریت" not in main_labels
     assert "🏫 کلاس‌ها" not in main_labels
 
@@ -411,7 +410,11 @@ def test_main_menu_is_compact_and_owner_management_is_primary():
         for button in row
     ]
     callbacks = {button.callback_data for button in more_buttons}
-    assert {"p1:preferences:more", "more:help", "more:support", "broadcast:start", "owner:classes:0", "ui:home"} <= callbacks
+    assert {"p1:preferences:more", "more:help", "more:support", "broadcast:start", "owner:classes:0", "owner_reminders:home", "ui:home"} <= callbacks
+    labels = [button.text for row in more_menu(is_owner=True).inline_keyboard for button in row]
+    assert labels.index("🏫 مدیریت کلاس‌ها") < labels.index("🔔 تنظیم اعلان‌ها")
+    assert labels.index("🔔 برنامه و یادآوری‌ها") < labels.index("🔔 تنظیم اعلان‌ها")
+    assert labels.index("📢 پیام همگانی") < labels.index("🔔 تنظیم اعلان‌ها")
 
 
 @pytest.mark.asyncio
@@ -561,12 +564,12 @@ async def test_cancel_group_picker_restores_only_previous_inline_panel(world):
 
 
 
-def test_inline_menus_use_one_full_width_button_per_row_and_owner_menu_keeps_management_access():
+def test_inline_menus_use_one_full_width_button_per_row_and_owner_tools_remain_accessible():
     from classmate.bot.keyboards import class_picker, information_menu, main_menu, more_menu
     from classmate.bot.handlers.phase1 import dashboard_kb
 
     main_rows = main_menu(is_owner=True).keyboard
-    assert [len(row) for row in main_rows] == [2, 1, 2, 1]
+    assert [len(row) for row in main_rows] == [2, 1, 1, 1]
 
     inline_menus = {
         "more": more_menu(is_owner=True).inline_keyboard,

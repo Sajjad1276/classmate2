@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from classmate.bot.handlers.broadcast import render_broadcast_template
-from classmate.bot.keyboards import main_menu
+from classmate.bot.keyboards import main_menu, more_menu
 
 
 def test_broadcast_template_personalizes_and_escapes_recipient_values():
@@ -29,21 +29,15 @@ def test_broadcast_template_personalizes_and_escapes_recipient_values():
     assert "@Classmatepro_bot" in rendered
 
 
-def test_management_button_is_adjacent_to_invite_only_for_owner():
-    owner_menu = main_menu(is_owner=True)
-    join_row = next(
-        row for row in owner_menu.keyboard
-        if any(button.text == "🔑 ورود با کد دعوت" for button in row)
-    )
-    assert [button.text for button in join_row] == [
-        "🔑 ورود با کد دعوت",
-        "🔴 مدیریت",
-    ]
-    assert any(button.text == "🔴 مدیریت" and button.style == "danger" for button in join_row)
+def test_management_actions_are_in_more_menu_not_the_persistent_keyboard():
+    for menu in (main_menu(is_owner=True), main_menu(is_owner=False)):
+        labels = [button.text for row in menu.keyboard for button in row]
+        assert "🔴 مدیریت" not in labels
+        assert labels[-1] == "🧰 امکانات بیشتر"
 
-    regular_menu = main_menu(is_owner=False)
-    assert all(
-        button.text != "🔴 مدیریت"
-        for row in regular_menu.keyboard
+    owner_callbacks = {
+        button.callback_data
+        for row in more_menu(is_owner=True).inline_keyboard
         for button in row
-    )
+    }
+    assert {"owner:classes:0", "owner_reminders:home", "broadcast:start"} <= owner_callbacks

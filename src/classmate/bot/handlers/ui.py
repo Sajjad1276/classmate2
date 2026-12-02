@@ -486,6 +486,21 @@ async def btn_education_menu(message: Message) -> None:
     )
 
 
+def _more_menu_text(*, is_owner: bool) -> str:
+    if is_owner:
+        return (
+            "🧰 <b>امکانات بیشتر</b>\n\n"
+            "⚙️ <b>مدیریت سامانه</b>\n"
+            "کلاس‌ها، برنامه و یادآوری‌ها و پیام همگانی رو از این بخش مدیریت کن.\n\n"
+            "👤 <b>تنظیمات و راهنما</b>\n"
+            "تنظیم اعلان‌ها، راهنما و پشتیبانی هم همین‌جاست."
+        )
+    return (
+        "🧰 <b>امکانات بیشتر</b>\n\n"
+        "تنظیمات اعلان‌ها، راهنمای استفاده و راه ارتباط با پشتیبانی رو از این بخش پیدا می‌کنی."
+    )
+
+
 @router.message(F.text.in_({"🧰 امکانات بیشتر", "امکانات بیشتر"}))
 async def btn_more_menu(message: Message, session: AsyncSession) -> None:
     if message.chat.type != "private":
@@ -493,7 +508,7 @@ async def btn_more_menu(message: Message, session: AsyncSession) -> None:
     user = await get_user(session, message.from_user, private=True)
     await render_panel(
         message,
-        "🧰 <b>امکانات بیشتر</b>\n\nتنظیمات و ابزارهای تکمیلی حسابت اینجاست. یکی از گزینه‌ها رو انتخاب کن:",
+        _more_menu_text(is_owner=bool(user.is_platform_admin)),
         more_menu(is_owner=bool(user.is_platform_admin)),
     )
 
@@ -508,7 +523,7 @@ async def cb_more_menu(callback: CallbackQuery, session: AsyncSession) -> None:
     await delete_panel(callback.message)
     await render_panel(
         callback.message,
-        "🧰 <b>امکانات بیشتر</b>\n\nتنظیمات و ابزارهای تکمیلی حسابت اینجاست. یکی از گزینه‌ها رو انتخاب کن:",
+        _more_menu_text(is_owner=bool(user.is_platform_admin)),
         more_menu(is_owner=bool(user.is_platform_admin)),
     )
 
