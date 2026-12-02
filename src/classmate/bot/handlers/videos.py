@@ -591,6 +591,48 @@ async def video_course_detail(callback: CallbackQuery, session: AsyncSession) ->
     await callback.answer()
 
 
+async def _check_storage_access(callback: CallbackQuery, lesson: VideoSession) -> bool:
+    """Fail early with an actionable message if the learner bot cannot read the private channel."""
+    try:
+        bot_user = await callback.bot.get_me()
+        member = await callback.bot.get_chat_member(lesson.storage_chat_id, bot_user.id)
+    except TelegramAPIError:
+        logger.exception(
+            "Learner bot cannot inspect video storage channel",
+            extra={"video_session_id": lesson.id, "storage_chat_id": lesson.storage_chat_id},
+        )
+        await callback.message.edit_text(
+            "⚠️ ربات اصلی ClassMate به کانال مخزن دسترسی ندارد. "
+            "مدیر باید همین ربات دانش‌آموزی را به کانال خصوصی اضافه کند "
+            "و دسترسی ادمین آن را فعال کند. "
+            "کد خطا: <code>VIDEO_STORAGE_ACCESS</code>.",
+            parse_mode="HTML",
+            reply_markup=_markup([_back("‹ بازگشت به جلسات", "v:c:0:0:0:h")]),
+        )
+        await callback.answer("ربات دانش‌آموزی به کانال مخزن دسترسی ندارد.", show_alert=True)
+        return False
+
+    if member.status not in {"administrator", "creator"}:
+        logger.warning(
+            "Learner bot is not an administrator in the video storage channel",
+            extra={
+                "video_session_id": lesson.id,
+                "storage_chat_id": lesson.storage_chat_id,
+                "bot_chat_status": member.status,
+            },
+        )
+        await callback.message.edit_text(
+            "⚠️ ربات اصلی ClassMate در کانال مخزن ادمین نیست. "
+            "مدیر باید ربات دانش‌آموزی را به‌عنوان ادمین کانال خصوصی اضافه کند. "
+            "کد خطا: <code>VIDEO_STORAGE_ACCESS</code>.",
+            parse_mode="HTML",
+            reply_markup=_markup([_back("‹ بازگشت به جلسات", "v:c:0:0:0:h")]),
+        )
+        await callback.answer("دسترسی ربات به کانال مخزن کامل نیست.", show_alert=True)
+        return False
+    return True
+
+
 @router.callback_query(F.data.regexp(r"^v:s:[0-9]+:[0-9]+:[0-9]+:[0-9]+:[0-9]+:[hc]$"))
 async def open_video_session(callback: CallbackQuery, session: AsyncSession) -> None:
     if not await _private_callback(callback):
@@ -610,24 +652,52 @@ async def open_video_session(callback: CallbackQuery, session: AsyncSession) -> 
         return
     course, lesson = authorized
 
+    if not await _check_storage_access(callback, lesson):
+        return
+
     try:
         await callback.bot.copy_message(
             chat_id=callback.message.chat.id,
             from_chat_id=lesson.storage_chat_id,
             message_id=lesson.storage_message_id,
         )
-    except TelegramAPIError:
+    except TelegramAPIError as exc:
         logger.exception(
             "Unable to copy teaching video from storage channel",
-            extra={"video_session_id": session_id, "course_id": course_id},
+            extra={
+                "video_session_id": session_id,
+                "course_id": course_id,
+                "storage_chat_id": lesson.storage_chat_id,
+                "storage_message_id": lesson.storage_message_id,
+                "telegram_error": str(exc)[:500],
+            },
         )
         back = (
             f"v:c:{class_id}:{course_id}:{course_page}:"
             f"{back_code}:{session_page}"
         )
+        error_text = str(exc).casefold()
+        if "message to copy not found" in error_text or "message_id_invalid" in error_text:
+            explanation = (
+                "پیام ویدیوی این جلسه در کانال مخزن پیدا نشد یا حذف شده است. "
+                "مدیر باید جلسه را دوباره بارگذاری کند. کد خطا: "
+                "<code>VIDEO_STORAGE_MESSAGE</code>."
+            )
+        elif any(term in error_text for term in ("chat not found", "not a member", "not enough rights", "forbidden")):
+            explanation = (
+                "ربات اصلی ClassMate اجازه خواندن کانال مخزن را ندارد. "
+                "مدیر باید ربات دانش‌آموزی را به‌عنوان ادمین کانال خصوصی اضافه کند. "
+                "کد خطا: <code>VIDEO_STORAGE_ACCESS</code>."
+            )
+        else:
+            explanation = (
+                "تلگرام نتوانست پیام ویدیو را کپی کند. مدیر سامانه باید شناسه پیام "
+                "و دسترسی کانال مخزن را بررسی کند. کد خطا: "
+                "<code>VIDEO_STORAGE_COPY</code>."
+            )
         await callback.message.edit_text(
-            "⚠️ فایل این جلسه از کانال مخزن قابل دریافت نیست. "
-            "ممکنه پیام حذف شده باشه؛ مدیر سامانه باید فایل رو بررسی کنه.",
+            f"⚠️ {explanation}",
+            parse_mode="HTML",
             reply_markup=_markup(
                 [
                     [
